@@ -45,7 +45,7 @@ from pynestml.utils.model_parser import ModelParser
 
 def get_known_targets():
     targets = ["NEST", "NEST_compartmental", "python_standalone", "autodoc", "pretty_render", "spinnaker",
-               "NEST_DESKTOP", "GeNN", "nest_gpu", "none"]
+               "spinnaker2", "NEST_DESKTOP", "GeNN", "nest_gpu", "none"]
     targets = [s.upper() for s in targets]
     return targets
 
@@ -63,7 +63,7 @@ def transformers_from_target_name(target_name: str, options: Optional[Mapping[st
     if options is None:
         options = {}
 
-    if target_name.upper() in ["NEST", "SPINNAKER", "PYTHON_STANDALONE", "NEST_COMPARTMENTAL", "NEST_DESKTOP", "GENN", "NEST_GPU"]:
+    if target_name.upper() in ["NEST", "SPINNAKER", "SPINNAKER2", "PYTHON_STANDALONE", "NEST_COMPARTMENTAL", "NEST_DESKTOP", "GENN", "NEST_GPU"]:
         from pynestml.transformers.add_timestep_to_internals_transformer import AddTimestepToInternalsTransformer
 
         transformer = AddTimestepToInternalsTransformer()
@@ -75,6 +75,14 @@ def transformers_from_target_name(target_name: str, options: Optional[Mapping[st
         # rewrite all C++ keywords
         # from: https://docs.microsoft.com/en-us/cpp/cpp/keywords-cpp 2022-04-23
         transformer = IllegalVariableNameTransformer({"forbidden_names": ["alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "const_cast", "consteval", "constexpr", "constinit", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register", "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq"]})
+        transformers.append(transformer)
+
+    if target_name.upper() in ["SPINNAKER2"]:
+        from pynestml.transformers.illegal_variable_name_transformer import IllegalVariableNameTransformer
+
+        # rewrite all C keywords (C99, plus a few macros from the standard library headers that are included), as well as the names that are used by the generated code for SpiNNaker2 and could otherwise be shadowed by local variables
+        transformer = IllegalVariableNameTransformer({"forbidden_names": ["auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "_Bool", "_Complex", "_Imaginary", "bool", "true", "false", "NULL", "INFINITY", "NAN", "MIN", "MAX", "ABS", "SQR", "REAL", "ONE", "HALF", "ZERO",
+                                                                  "neuron", "neuron_params", "neuron_index", "input", "input_values", "ode_state", "systicks", "global_neuron_params", "synapse_types", "n_neurons"]})
         transformers.append(transformer)
 
     if target_name.upper() in ["PYTHON_STANDALONE"]:
@@ -160,6 +168,10 @@ def code_generator_from_target_name(target_name: str, options: Optional[Mapping[
     if target_name.upper() == "SPINNAKER":
         from pynestml.codegeneration.spinnaker_code_generator import SpiNNakerCodeGenerator
         return SpiNNakerCodeGenerator(options)
+
+    if target_name.upper() == "SPINNAKER2":
+        from pynestml.codegeneration.spinnaker2_code_generator import SpiNNaker2CodeGenerator
+        return SpiNNaker2CodeGenerator(options)
 
     if target_name.upper() == "GENN":
         from pynestml.codegeneration.genn_code_generator import GeNNCodeGenerator
@@ -422,6 +434,37 @@ def generate_spinnaker_target(input_path: Union[str, Sequence[str]], target_path
                     logging_level=logging_level, module_name="nestmlmodule", store_log=store_log, suffix=suffix,
                     dev=dev,
                     codegen_opts=codegen_opts)
+
+
+def generate_spinnaker2_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
+                               logging_level="ERROR", store_log: bool = False, suffix: str = "", dev: bool = False,
+                               codegen_opts: Optional[Mapping[str, Any]] = None):
+    r"""Generate code for the SpiNNaker2 target (using the py-spinnaker2 software stack).
+
+    For each neuron model, a directory ``<target_path>/<model_name>`` is generated containing the C sources of the SpiNNaker2 application, as well as a Python module ``<target_path>/<model_name>.py`` containing the corresponding py-spinnaker2 application class. The C sources are compiled by py-spinnaker2 when a network containing the model is run, so no build step is performed here.
+
+    To use a generated model, add ``target_path`` to the Python path, call ``register()`` from the generated module, and then create populations using ``spinnaker2.snn.Population(..., neuron_model="<model_name>")``.
+
+    Parameters
+    ----------
+    input_path : str **or** Sequence[str]
+        Path to the NESTML file(s) or to folder(s) containing NESTML files to convert to SpiNNaker2 code.
+    target_path : str, optional (default: append "target" to `input_path`)
+        Path to the generated C and Python code.
+    logging_level : str, optional (default: "ERROR")
+        Sets which level of information should be displayed duing code generation (among "ERROR", "WARNING", "INFO", or "NO").
+    store_log : bool, optional (default: False)
+        Whether the log should be saved to file.
+    suffix : str, optional (default: "")
+        A suffix string that will be appended to the name of all generated models.
+    dev : bool, optional (default: False)
+        Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
+    codegen_opts : Optional[Mapping[str, Any]]
+        A dictionary containing additional options for the target code generator.
+    """
+    generate_target(input_path, target_platform="spinnaker2", target_path=target_path,
+                    logging_level=logging_level, module_name="nestmlmodule", store_log=store_log, suffix=suffix,
+                    dev=dev, codegen_opts=codegen_opts)
 
 
 def generate_nest_compartmental_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,

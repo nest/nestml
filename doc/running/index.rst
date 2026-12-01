@@ -95,6 +95,14 @@ Currently, the following target platforms are supported for code generation. Cli
 
       |ebrains_logo|
 
+   .. grid-item-card::
+      :text-align: center
+      :class-title: sd-d-flex-row sd-align-minor-center
+
+      :doc:`SpiNNaker2 </running/running_spinnaker2>`
+
+      |spinnaker2_logo|
+
 .. |nest_logo| image:: ../fig/nest-simulator-logo.png
    :width: 95px
    :height: 40px
@@ -109,6 +117,11 @@ Currently, the following target platforms are supported for code generation. Cli
    :width: 40px
    :height: 40px
    :target: running_spinnaker.html
+
+.. |spinnaker2_logo| image:: ../fig/spinnaker_logo.svg
+   :width: 40px
+   :height: 40px
+   :target: running_spinnaker2.html
 
 .. |pretty_render_logo| image:: ../fig/nestml_code_render_thumbnail.png
    :width: 100px
