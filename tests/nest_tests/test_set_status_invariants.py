@@ -30,7 +30,7 @@ from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 class TestSetStatusInvariants:
     r"""
-    Test that when setting parameters or state variables on a neuron or synapse in NEST using ``set()`` (or ``SetStatus()``), either all of the new values are set, or, if any of the new values is invalid (in particular, if any of the invariants (guards) specified in the model, like ``[[C_m > 0 pF]]``, is violated), none of the new values are set and an exception is raised.
+    Test that when setting parameters or state variables on a neuron or synapse in NEST using ``set()`` (``SetStatus()``), either all of the new values are set, or, if any of the new values is invalid (in particular, if any of the invariants (guards) specified in the model, like ``[[C_m > 0 pF]]``, is violated), none of the new values are set and an exception is raised.
     """
 
     neuron_model_name = "iaf_psc_exp_neuron_nestml__with_stdp_synapse_nestml"
