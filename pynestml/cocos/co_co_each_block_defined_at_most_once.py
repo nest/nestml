@@ -61,7 +61,10 @@ class CoCoEachBlockDefinedAtMostOnce(CoCo):
 
         receive_ports = set()
         for block in node.get_on_receive_blocks():
-            port = block.get_input_port_variable().get_name()
+            variable = block.get_input_port_variable()
+            port = variable.get_name()
+            if variable.has_vector_parameter():
+                port = f"{port}[{variable.get_vector_parameter()}]"
             if port in receive_ports:
                 code, message = Messages.get_block_not_defined_correctly(f'onReceive({port})', False)
                 Logger.log_message(code=code, message=message, node=node, error_position=block.get_source_position(),
