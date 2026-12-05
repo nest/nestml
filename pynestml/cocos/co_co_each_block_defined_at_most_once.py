@@ -39,6 +39,8 @@ class CoCoEachBlockDefinedAtMostOnce(CoCo):
     """
     This context condition ensures that each block is defined at most once.
 
+    An onReceive handler must also be unique for its input port or vector index.
+
     Not allowed:
 
     .. code:: nestml
