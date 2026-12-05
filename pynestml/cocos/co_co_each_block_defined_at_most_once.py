@@ -59,6 +59,15 @@ class CoCoEachBlockDefinedAtMostOnce(CoCo):
         """
         assert isinstance(node, ASTModel), "This coco can only be called on ASTModels!"
 
+        receive_ports = set()
+        for block in node.get_on_receive_blocks():
+            port = block.get_input_port_variable().get_name()
+            if port in receive_ports:
+                code, message = Messages.get_block_not_defined_correctly(f'onReceive({port})', False)
+                Logger.log_message(code=code, message=message, node=node, error_position=block.get_source_position(),
+                                   log_level=LoggingLevel.ERROR)
+            receive_ports.add(port)
+
         if len(node.get_state_blocks()) > 1:
             code, message = Messages.get_block_not_defined_correctly("State", False)
             Logger.log_message(code=code, message=message, node=node, error_position=node.get_source_position(),
