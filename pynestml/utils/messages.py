@@ -160,6 +160,7 @@ class MessageCode(Enum):
     NO_SOLITARY_PHYSICAL_UNITS = 133
     SPIKING_INPUT_PORT_NAME_ILLEGALLY_USED = 134
     NEST_RANDOM_FUNCTIONS_LEGALLY_USED = 135
+    HOMOGENEOUS_PARAMETER_NOT_FOUND = 136
 
 
 class Messages:
@@ -1224,6 +1225,12 @@ class Messages:
         message = "Weight variable \"" + variable_name + "\" not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
 
         return MessageCode.WEIGHT_VARIABLE_NOT_FOUND, message
+
+    @classmethod
+    def get_homogeneous_parameter_not_found(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Parameter \"" + variable_name + "\" was specified in the \"homogeneous_parameters\" code generator option, but was not found in the parameters block of the synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#homogeneous-synaptic-parameters"
+
+        return MessageCode.HOMOGENEOUS_PARAMETER_NOT_FOUND, message
 
     @classmethod
     def get_not_allowed_to_assign_to_a_unit_type(cls, variable_name: str) -> Tuple[MessageCode, str]:

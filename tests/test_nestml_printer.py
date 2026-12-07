@@ -74,8 +74,8 @@ class TestNESTMLPrinter:
 
     def test_block_with_variables_with_decorators(self):
         block = "parameters:\n" \
-                "    a real = 0 @homogeneous\n" \
-                "    b real = 0 @heterogeneous\n"
+                "    a real = 0 @nest::delay\n" \
+                "    b real = 0 @mechanism::channel\n"
         model = ModelParser.parse_block_with_variables(block)
         model_printer = NESTMLPrinter()
         assert block == model_printer.print(model)

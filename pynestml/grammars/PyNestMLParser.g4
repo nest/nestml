@@ -56,9 +56,7 @@ parser grammar PyNestMLParser;
   //  Decorators on equations, expressions, declarations, etc.
   // -------------------------------------------------------------------------
 
-  anyDecorator : DECORATOR_HOMOGENEOUS
-                 | DECORATOR_HETEROGENEOUS
-                 | AT namespaceDecoratorNamespace DOUBLE_COLON namespaceDecoratorName;
+  anyDecorator : AT namespaceDecoratorNamespace DOUBLE_COLON namespaceDecoratorName;
 
   namespaceDecoratorNamespace : name=NAME;
   namespaceDecoratorName : name=NAME;

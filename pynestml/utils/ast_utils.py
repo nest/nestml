@@ -30,7 +30,6 @@ from pynestml.codegeneration.printers.ast_printer import ASTPrinter
 from pynestml.codegeneration.printers.cpp_variable_printer import CppVariablePrinter
 from pynestml.codegeneration.printers.nestml_simple_expression_printer_units_as_factors import NESTMLSimpleExpressionPrinterUnitsAsFactors
 from pynestml.frontend.frontend_configuration import FrontendConfiguration
-from pynestml.generated.PyNestMLLexer import PyNestMLLexer
 from pynestml.meta_model.ast_assignment import ASTAssignment
 from pynestml.meta_model.ast_else_clause import ASTElseClause
 from pynestml.meta_model.ast_stmts_body import ASTStmtsBody
@@ -2302,17 +2301,16 @@ class ASTUtils:
         model.accept(ASTHigherOrderVisitor(func))
 
     @classmethod
-    def update_blocktype_for_common_parameters(cls, node):
-        r"""Change the BlockType for all homogeneous parameters to BlockType.COMMON_PARAMETER"""
-        if node is None:
+    def update_blocktype_for_common_parameters(cls, node: ASTModel, homogeneous_parameters: Iterable[str]) -> None:
+        r"""Change the BlockType for all homogeneous parameters to BlockType.COMMON_PARAMETERS.
+
+        :param node: the model to process
+        :param homogeneous_parameters: names of the parameters that are homogeneous (shared between all instances of the model)
+        """
+        if node is None or not homogeneous_parameters:
             return
 
-        # get all homogeneous parameters
-        all_homogeneous_parameters = []
-        for parameter in node.get_parameter_symbols():
-            is_homogeneous = PyNestMLLexer.DECORATOR_HOMOGENEOUS in parameter.get_decorators()
-            if is_homogeneous:
-                all_homogeneous_parameters.append(parameter.name)
+        all_homogeneous_parameters = [parameter.name for parameter in node.get_parameter_symbols() if parameter.name in homogeneous_parameters]
 
         # change the block type
         class ASTHomogeneousParametersBlockTypeChangeVisitor(ASTVisitor):

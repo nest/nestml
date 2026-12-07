@@ -22,7 +22,6 @@
 import os
 import pytest
 
-from pynestml.generated.PyNestMLLexer import PyNestMLLexer
 from pynestml.symbol_table.symbol_table import SymbolTable
 from pynestml.symbols.predefined_functions import PredefinedFunctions
 from pynestml.symbols.predefined_types import PredefinedTypes
@@ -38,7 +37,7 @@ from pynestml.visitors.ast_symbol_table_visitor import ASTSymbolTableVisitor
 
 
 class TestHomogeneousParameters:
-    r"""Test that parameters marked ``@homogeneous`` are turned into common (homogeneous) parameters, also after the model has been cloned (as happens, for instance, during neuron/synapse co-generation)."""
+    r"""Test that parameters specified as homogeneous are turned into common (homogeneous) parameters, also after the model has been cloned (as happens, for instance, during neuron/synapse co-generation)."""
 
     @pytest.fixture(scope="module", autouse=True)
     def setUp(self):
@@ -59,16 +58,20 @@ class TestHomogeneousParameters:
             model.accept(ASTParentVisitor())
             model.accept(ASTSymbolTableVisitor())
 
-        decorators = {var.get_name(): decl.get_decorators()
-                      for decl in model.get_parameters_blocks()[0].get_declarations()
-                      for var in decl.get_variables()}
-        assert decorators == {"w": [PyNestMLLexer.DECORATOR_HOMOGENEOUS],
-                              "a": [PyNestMLLexer.DECORATOR_HOMOGENEOUS],
-                              "b": [PyNestMLLexer.DECORATOR_HETEROGENEOUS]}
-
-        ASTUtils.update_blocktype_for_common_parameters(model)
+        ASTUtils.update_blocktype_for_common_parameters(model, ["w", "a"])
 
         block_types = {sym.get_symbol_name(): sym.block_type for sym in model.get_parameter_symbols()}
         assert block_types == {"w": BlockType.COMMON_PARAMETERS,
                                "a": BlockType.COMMON_PARAMETERS,
+                               "b": BlockType.PARAMETERS}
+
+    def test_no_homogeneous_parameters(self):
+        input_path = os.path.realpath(os.path.join(os.path.dirname(__file__), "nest_tests", "resources", "homogeneous_parameters_synapse.nestml"))
+        model = ModelParser.parse_file(input_path).get_model_list()[0]
+
+        ASTUtils.update_blocktype_for_common_parameters(model, [])
+
+        block_types = {sym.get_symbol_name(): sym.block_type for sym in model.get_parameter_symbols()}
+        assert block_types == {"w": BlockType.PARAMETERS,
+                               "a": BlockType.PARAMETERS,
                                "b": BlockType.PARAMETERS}
