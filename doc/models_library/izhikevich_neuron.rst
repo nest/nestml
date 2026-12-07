@@ -68,7 +68,7 @@ Parameters
     "b", "real", "0.2", "sensitivity of recovery variable"    
     "c", "mV", "-65mV", "after-spike reset value of V_m"    
     "d", "real", "8.0", "after-spike reset value of U_m"    
-    "V_m_init", "mV", "-65mV", "initial membrane potential"    
+    "V_m_init", "mV", "-70mV", "initial membrane potential"    
     "V_min", "mV", "-inf * mV", "Absolute lower value for the membrane potential."    
     "V_th", "mV", "30mV", "Threshold potential"    
     "I_e", "pA", "0pA", "constant external input current"
