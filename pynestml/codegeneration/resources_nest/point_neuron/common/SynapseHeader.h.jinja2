@@ -1447,10 +1447,10 @@ set_delay(tmp_{{ nest_codegen_opt_delay_variable }});
 {%- endfor %}
 {%- endfilter %}
 
-{%- if synapse.get_parameter_invariants() | length > 0 %}
+{%- if (synapse.get_parameter_invariants() + synapse.get_state_invariants()) | length > 0 %}
 
     // check invariants
-{%-     for invariant in synapse.get_parameter_invariants() %}
+{%-     for invariant in synapse.get_parameter_invariants() + synapse.get_state_invariants() %}
     if ( !({{printer.print(invariant)}}) )
     {
       throw BadProperty("The constraint '{{nestml_printer.print(invariant)}}' is violated!");

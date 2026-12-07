@@ -1268,7 +1268,7 @@ inline void {{neuronName}}::set_status(const DictionaryDatum&__d)
 {%- endfor %}
 
     // check invariants
-{%- for invariant in neuron.get_parameter_invariants() %}
+{%- for invariant in neuron.get_parameter_invariants() + neuron.get_state_invariants() %}
     if ( !({{ printer.print(invariant) }}) )
     {
       throw nest::BadProperty("The constraint '{{ nestml_printer.print(invariant) }}' is violated!");
