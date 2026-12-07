@@ -463,6 +463,12 @@ The keys of the dictionary are synapse model names (as given in the model file, 
 
 Homogeneous parameters can only be set for the synapse model as a whole, for instance using ``nest.CopyModel()`` or ``nest.SetDefaults()``, and not for individual connections (for instance, via the ``syn_spec`` in ``nest.Connect()``, or using ``nest.SetStatus()`` on a connection).
 
+Homogeneous parameters can be used in the same places as heterogeneous ones, with the following considerations:
+
+- Internals that depend on homogeneous parameters are recomputed whenever the synapse is updated, so changes made using ``nest.CopyModel()`` or ``nest.SetDefaults()`` take effect, including for connections that already exist.
+- Initial values of state variables are computed from the default values of the parameters, as given in the model. Changing a homogeneous parameter does not change the initial value of state variables that depend on it; this is the same as for heterogeneous parameters.
+- A homogeneous parameter can be used as the size of a vector (for instance, ``x[N] real = 0.``). Because existing connections cannot be resized, such a parameter can only be changed while no connections of that synapse model exist; for instance, using ``nest.CopyModel()`` before calling ``nest.Connect()``.
+
 
 Custom templates
 ~~~~~~~~~~~~~~~~

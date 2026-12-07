@@ -217,6 +217,21 @@ public:
     {
       CommonSynapseProperties::set_status( d, cm );
 
+{%- for parameter in synapse.get_parameter_symbols() %}
+{%-     if parameter.get_symbol_name() in homogeneous_parameters and utils.is_homogeneous_vector_size_parameter(astnode, parameter.get_symbol_name()) %}
+
+      // existing connections cannot be resized, so homogeneous parameters that are used as vector sizes can only be changed while no connections exist
+      {
+        {{ declarations.print_variable_type(parameter) }} tmp_{{ parameter.get_symbol_name() }} = this->{{ parameter.get_symbol_name() }};
+        {{ read_from_dictionary.ReadFromDictionary("d", declarations.print_variable_type(parameter), "nest::" + synapseName + "_names::_" + parameter.get_symbol_name(), "tmp_" + parameter.get_symbol_name(), "", false) }};
+        if ( tmp_{{ parameter.get_symbol_name() }} != this->{{ parameter.get_symbol_name() }} and kernel().connection_manager.get_num_connections( cm.get_syn_id() ) > 0 )
+        {
+          throw BadProperty( "The parameter '{{ parameter.get_symbol_name() }}' is used as the size of a vector and cannot be changed after connections have been created." );
+        }
+      }
+{%-     endif %}
+{%- endfor %}
+
 {%- filter indent(width=8) %}
 {%- for parameter in synapse.get_parameter_symbols() %}
 {%-     set isHomogeneous = parameter.get_symbol_name() in homogeneous_parameters %}
@@ -548,7 +563,7 @@ inline void set_{{ variable.get_name() }}(const {{ declarations.print_variable_t
   inline void
   update_internal_state_(double t_start, double timestep, const {{ synapseName }}CommonSynapseProperties& cp);
 
-  void recompute_internal_variables();
+  void recompute_internal_variables( const {{ synapseName }}CommonSynapseProperties& cp );
 
    std::string get_name() const;
 
@@ -1375,8 +1390,21 @@ void
   }
 {%- endif %}
 
+  // homogeneous parameters
+  const {{synapseName}}CommonSynapseProperties& cp = static_cast< const {{synapseName}}CommonSynapseProperties& >( cm.get_common_properties() );
+
   // call parent class method
   ConnectionBase::set_status( __d, cm );
+{%- for variable in utils.get_variables_with_homogeneous_vector_size(astnode) %}
+{%-     set variable_symbol = variable.get_scope().resolve_to_symbol(variable.get_complete_name(), SymbolKind.VARIABLE) %}
+{%-     set size_symbol = utils.get_homogeneous_vector_size_symbol(variable) %}
+
+  // resize vector "{{ variable.get_complete_name() }}" in case the homogeneous parameter "{{ size_symbol.get_symbol_name() }}" has changed
+  if ( {{ nest_codegen_utils.print_symbol_origin(variable_symbol, variable) % printer_no_origin.print(variable) }}.size() != static_cast< size_t >( cp.{{ size_symbol.get_symbol_name() }} ) )
+  {
+    {{ nest_codegen_utils.print_symbol_origin(variable_symbol, variable) % printer_no_origin.print(variable) }}.resize( cp.{{ size_symbol.get_symbol_name() }}{% if variable_symbol.has_declaring_expression() %}, {{ printer.print(variable_symbol.get_declaring_expression()) }}{% endif %} );
+  }
+{%- endfor %}
 
   // state variables and parameters
 {%- filter indent(2,True) %}
@@ -1483,14 +1511,14 @@ set_delay(tmp_{{ nest_codegen_opt_delay_variable }});
 
   // recompute internal variables in case they are dependent on parameters or state that might have been updated in this call to set_status()
   V_.__h = Time::get_resolution().get_ms();
-  recompute_internal_variables();
+  recompute_internal_variables(cp);
 }
 
 /**
  * NESTML internals block symbols initialisation
 **/
 template < typename targetidentifierT >
-void {{synapseName}}< targetidentifierT >::recompute_internal_variables()
+void {{synapseName}}< targetidentifierT >::recompute_internal_variables( const {{synapseName}}CommonSynapseProperties& cp )
 {
   const double __timestep = Time::get_resolution().get_ms();  // do not remove, this is necessary for the timestep() function
 
@@ -1518,6 +1546,10 @@ template < typename targetidentifierT >
 {{synapseName}}< targetidentifierT >::{{synapseName}}() : ConnectionBase()
 {
   const double __timestep = Time::get_resolution().get_ms();  // do not remove, this is necessary for the timestep() function
+
+  // The actual common properties are not available in the constructor. Initial values of internals and state variables that depend on homogeneous parameters are therefore computed from the default values of the homogeneous parameters.
+  const {{synapseName}}CommonSynapseProperties cp;
+
   // initial values for parameters
 {%- filter indent(2, True) %}
 {%- for variable_symbol in synapse.get_parameter_symbols() %}
@@ -1547,7 +1579,7 @@ P_.__gsl_rel_error_tol = 1e-6;
 {%- endfilter %}
 
   V_.__h = nest::Time::get_resolution().get_ms();
-  recompute_internal_variables();
+  recompute_internal_variables(cp);
 
   // initial values for state variables
 {%- filter indent(2, True) %}
@@ -1701,7 +1733,7 @@ inline void
 
     V_.__h = timestep;
     assert(V_.__h > 0);
-    recompute_internal_variables();
+    recompute_internal_variables(cp);
 
     /**
      * subthreshold updates of the convolution variables

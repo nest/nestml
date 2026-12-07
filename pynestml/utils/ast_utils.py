@@ -2337,6 +2337,39 @@ class ASTUtils:
         node.accept(visitor)
 
     @classmethod
+    def get_homogeneous_vector_size_symbol(cls, variable: ASTVariable) -> Optional[VariableSymbol]:
+        r"""If ``variable`` is a vector, the size of which is given by a homogeneous parameter, return the symbol corresponding to that parameter; otherwise, return None."""
+        if variable is None or not variable.has_vector_parameter():
+            return None
+
+        vector_parameter = variable.get_vector_parameter()
+        if not vector_parameter.is_variable():
+            return None
+
+        symbol = vector_parameter.get_scope().resolve_to_symbol(vector_parameter.get_variable().get_complete_name(), SymbolKind.VARIABLE)
+        if symbol is None or symbol.block_type != BlockType.COMMON_PARAMETERS:
+            return None
+
+        return symbol
+
+    @classmethod
+    def get_variables_with_homogeneous_vector_size(cls, model: ASTModel) -> List[ASTVariable]:
+        r"""Return the variables declared in the state and parameters blocks of ``model`` that are vectors, the size of which is given by a homogeneous parameter."""
+        variables = []
+        for symbol in model.get_state_symbols() + model.get_parameter_symbols():
+            variable = cls.get_variable_by_name(model, symbol.get_symbol_name())
+            if cls.get_homogeneous_vector_size_symbol(variable) is not None:
+                variables.append(variable)
+
+        return variables
+
+    @classmethod
+    def is_homogeneous_vector_size_parameter(cls, model: ASTModel, parameter_name: str) -> bool:
+        r"""Return True if the parameter with name ``parameter_name`` is used as the size of a vector in the state or parameters block of ``model``."""
+        return any(cls.get_homogeneous_vector_size_symbol(variable).get_symbol_name() == parameter_name
+                   for variable in cls.get_variables_with_homogeneous_vector_size(model))
+
+    @classmethod
     def find_model_by_name(cls, model_name: str, models: Iterable[ASTModel]) -> Optional[ASTModel]:
         for model in models:
             if model.get_name() == model_name:
