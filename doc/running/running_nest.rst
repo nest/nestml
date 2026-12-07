@@ -3,7 +3,7 @@ NEST Simulator target
 
 *NESTML features supported:* :doc:`neurons </nestml_language/neurons_in_nestml>`, :doc:`synapses </nestml_language/synapses_in_nestml>`, :ref:`vectors <Vectors>`, :ref:`delay differential equations <Delay Differential Equations>`, :ref:`guards <Guards>`
 
-Generates code for NEST Simulator. For a list of supported versions, see :ref:`Compatibility with different versions of NEST <nest_versions_compatibility>`.
+Generates code for NEST Simulator. For a list of supported versions and NEST installation instructions, see :ref:`Compatibility with different versions of NEST <nest_versions_compatibility>`.
 
 After NESTML completes, the NEST extension module (by default called ``"nestmlmodule"``) can either be statically linked into NEST (see `Writing an extension module <https://nest-extension-module.readthedocs.io/>`_), or loaded dynamically using the ``Install`` API call in Python.
 
@@ -77,9 +77,9 @@ If ODE-toolbox is not successful in finding the propagator solver to a system of
 Setting and retrieving model properties
 ---------------------------------------
 
--  All variables in the ``state`` and ``parameters`` blocks are added to the status dictionary of the neuron.
--  Values can be set using the PyNEST API call ``node_collection.<variable> = <value>`` where ``<variable>`` is the name of the corresponding NESTML variable.
--  Values can be read using the PyNEST API call ``node_collection.<variable>``. This will return the value of the corresponding NESTML variable.
+All variables in the ``state`` and ``parameters`` blocks are added to the status dictionary of the neuron. Note that the numerical values given in the NESTML models are defaults, and can be overridden when constructing the network, or even between different simulation runs.
+
+Values can be set using the PyNEST API call ``node_collection.<variable> = <value>`` where ``<variable>`` is the name of the corresponding NESTML variable. Values can be read using the PyNEST API call ``node_collection.<variable>``. This will return the value of the corresponding NESTML variable.
 
 
 Recording values with devices
@@ -96,6 +96,13 @@ Currently, there is support for GSL, forward Euler, and exact integration. ODEs 
 In the case that the model is solved with the GSL integrator, desired absolute error of an integration step can be adjusted with the ``gsl_error_tol`` parameter in a ``SetStatus`` call. The default value of ``gsl_error_tol`` is ``1e-3``.
 
 
+Data types
+----------
+
+- The NESTML data type ``real`` will be rendered as ``double``.
+- The NESTML data type ``integer`` will be rendered as ``long``.
+
+
 Manually building the extension module
 --------------------------------------
 
@@ -108,12 +115,6 @@ Sometimes it can be convenient to directly edit the generated code. To manually 
    make install
 
 where ``<nest_install_dir>`` is the installation directory of NEST (e.g. ``/home/nest/work/nest-install``).
-
-
-Generating code for synapses
-----------------------------
-
-In NEST, synapses derive from the C++ class ``Connection``, whereas neurons derive from ``Node``. To make it clear to the code generator whether a given NESTML model is a neuron or synapse model, the code generator option ``synapse_models`` can be used. If the model name ends with the string ``"synapse"`` (for instance, ``"stdp_synapse"``), the model is also interpreted as a synapse.
 
 
 Gap junctions (electrical synapses)
@@ -129,7 +130,7 @@ Each neuron model can be endowed with gap junctions. The model does not need to 
        "gap_current_port": "I_gap"
    }
 
-For a full example, please see `test_gap_junction.py <https://github.com/nest/nestml/blob/master/tests/nest_tests/test_gap_junction.py>`_.
+For a full example, please see `test_gap_junction.py <https://github.com/nest/nestml/blob/main/tests/nest_tests/test_gap_junction.py>`_.
 
 
 Multiple spiking input ports in NEST
@@ -168,10 +169,10 @@ We furthermore wish to record the synaptic currents ``I_kernel1``, ``I_kernel2``
 
 The output shows the currents for each synapse (three bottom rows) and the net effect on the membrane potential (top row):
 
-.. figure:: https://raw.githubusercontent.com/nest/nestml/master/doc/fig/nestml-multisynapse-example.png
+.. figure:: https://raw.githubusercontent.com/nest/nestml/main/doc/fig/nestml-multisynapse-example.png
    :alt: NESTML multisynapse example waveform traces
 
-For a full example, please see `iaf_psc_exp_multisynapse.nestml <https://github.com/nest/nestml/blob/master/tests/nest_tests/resources/iaf_psc_exp_multisynapse.nestml>`_ for the full model and ``test_multisynapse`` in `tests/nest_tests/nest_multisynapse_test.py <https://github.com/nest/nestml/blob/master/tests/nest_tests/nest_multisynapse_test.py>`_ for the corresponding test harness that produced the figure above.
+For a full example, please see `iaf_psc_exp_multisynapse.nestml <https://github.com/nest/nestml/blob/main/tests/nest_tests/resources/iaf_psc_exp_multisynapse.nestml>`_ for the full model and ``test_multisynapse`` in `tests/nest_tests/nest_multisynapse_test.py <https://github.com/nest/nestml/blob/main/tests/nest_tests/nest_multisynapse_test.py>`_ for the corresponding test harness that produced the figure above.
 
 
 Multiple spiking input ports with vectors in NEST
@@ -179,7 +180,7 @@ Multiple spiking input ports with vectors in NEST
 
 See :ref:`Multiple input ports with vectors` for an example with input ports defined as vectors.
 
-Each connection in NEST is denoted by a receiver port or ``rport`` number which is an integer that starts with 0. All default connections in NEST have the ``rport`` 0. NESTML routes the spikes with ``excitatory`` and ``inhibitory`` qualifiers into separate input buffers, whereas NEST identifies them with the same ``rport`` number.
+Each connection in NEST is denoted by a receiver port or ``rport`` number which is an integer that starts with 0. All default connections in NEST have the ``rport`` 0.
 
 During the code generation for NEST, NESTML maintains an internal mapping between NEST ``rports`` and NESTML input ports. A list of port names defined in a model and their corresponding ``rport`` numbers can be queried from the status dictionary using the NEST API. For neurons with multiple input ports, the ``receptor_type`` values in the ``nest.Connect()`` call start from 1 as the default ``receptor_type`` 0 is excluded to avoid any accidental connections.
 
@@ -190,7 +191,7 @@ For the example mentioned :ref:`here <Multiple input ports with vectors>`, the `
    neuron = nest.Create("multi_synapse_vectors")
    receptor_types = nest.GetStatus(neuron, "receptor_types")
 
-The name of the receptors of the input ports are denoted by suffixing the ``vector index`` to the port name. For instance, the receptor name for ``foo[0]`` would be ``FOO_0``.
+The name of the receptors of the input ports are denoted by suffixing the string ``__VEC_IDX__`` and the vector index (an integer) to the port name. For instance, the receptor name for ``foo[0]`` would be ``FOO__VEC_IDX__0``.
 
 The above code querying for ``receptor_types`` gives a list of port names and NEST ``rport`` numbers as shown below:
 
@@ -205,24 +206,24 @@ The above code querying for ``receptor_types`` gives a list of port names and NE
      - 1
    * - NMDA_spikes
      - 2
-   * - FOO_0
+   * - FOO__VEC_IDX__0
      - 3
-   * - FOO_1
+   * - FOO__VEC_IDX__1
      - 4
-   * - EXC_SPIKES_0
+   * - EXC_SPIKES__VEC_IDX__0
      - 5
-   * - EXC_SPIKES_1
+   * - EXC_SPIKES__VEC_IDX__1
      - 6
-   * - EXC_SPIKES_2
+   * - EXC_SPIKES__VEC_IDX__2
      - 7
-   * - INH_SPIKES_0
+   * - INH_SPIKES__VEC_IDX__0
      - 5
-   * - INH_SPIKES_1
+   * - INH_SPIKES__VEC_IDX__1
      - 6
-   * - INH_SPIKES_2
+   * - INH_SPIKES__VEC_IDX__2
      - 7
 
-For a full example, please see `iaf_psc_exp_multisynapse_vectors.nestml <https://github.com/nest/nestml/blob/master/tests/nest_tests/resources/iaf_psc_exp_multisynapse_vectors.nestml>`_ for the neuron model and ``test_multisynapse_with_vector_input_ports`` in `tests/nest_tests/nest_multisynapse_test.py <https://github.com/nest/nestml/blob/master/tests/nest_tests/nest_multisynapse_test.py>`_ for the corresponding test.
+For a full example, please see `iaf_psc_exp_multisynapse_vectors.nestml <https://github.com/nest/nestml/blob/main/tests/nest_tests/resources/iaf_psc_exp_multisynapse_vectors.nestml>`_ for the neuron model and ``test_multisynapse_with_vector_input_ports`` in `tests/nest_tests/nest_multisynapse_test.py <https://github.com/nest/nestml/blob/main/tests/nest_tests/nest_multisynapse_test.py>`_ for the corresponding test.
 
 Multiple continuous input ports in NEST
 ---------------------------------------
@@ -247,14 +248,6 @@ Note that the receptor ports for continuous input ports are numbered starting fr
 Generating code
 ---------------
 
-Output event attributes
-~~~~~~~~~~~~~~~~~~~~~~~
-
-In neuron models, no spike event attributes are supported.
-
-In synapse models, precisely two spike event attributes are supported: a synaptic weight (as a real number) and a synaptic (dendritic) delay (in milliseconds).
-
-
 Generating code for plastic synapses
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -262,14 +255,19 @@ Synaptic and neuronal models should ideally be formulated independently of each 
 
 To prevent this redundancy, these values should only be stored and computed once; ideally in the instances of the neuron models, where the spike timings are readily available. To achieve this, NESTML has the capability to process a synapse model as a pair together with the (postsynaptic) neuron model that it will connect to when the network is instantiated in the simulation. A list of these (neuron, synapse) pairs can be provided as code generator options when invoking the NESTML toolchain to generate code. During code generation, state variables that depend only on postsynaptic spike timing are then automatically identified and moved from the NESTML synapse model into the neuron model by the toolchain. In the generated code, at the points where the respective variables are used by the synapse (for instance, where they are used in calculating the change in synaptic strength), the variable references are replaced by function calls into the postsynaptic neuron instance. All parameters that are only used by these postsynaptic dynamics (for instance, time constants) are also moved to reduce the memory requirements for the synapse. Detecting and moving the state, parameters, and dynamics (ODEs) from synapse to neuron is carried out fully autonomously. We refer to this feature as the "co-generation" of neuron and synapse. It enables flexibility and separation of concerns in the model formalisations without compromising on performance.
 
-When NESTML is invoked to generate code for plastic synapses, the (neuron, synapse) pairs can be specified as a list of two-element dictionaries of the form :code:`{"neuron": "neuron_model_name", "synapse": "synapse_model_name"}`, for example:
+When NESTML is invoked to generate code for plastic synapses, the synapses that will be co-generated with the postsynaptic neuron can be specified as a list of dictionaries of the form :code:`{"neuron": "neuron_model_name", "synapses": {"synapse_model_name": ...}}`, for example:
 
 .. code-block:: python
 
    generate_target(...,
                    codegen_opts={...,
-                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_dend",
-                                                           "synapse": "third_factor_stdp"}]})
+                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_neuron",
+                                                           "synapses": {"stdp_synapse": {}}}]})
+
+
+.. note::
+
+   In NEST, synapses derive from the C++ class ``Connection``, whereas neurons derive from ``Node``. To make it clear to the code generator whether a given NESTML model is a neuron or synapse model, the code generator option ``synapse_models`` can be used. If the model name ends with the string ``"synapse"`` (for instance, ``"stdp_synapse"``), the model is automatically interpreted as a synapse.
 
 Additionally, if the synapse requires it, specify the ``"post_ports"`` entry to connect the input port on the synapse with the right variable of the postsynaptic neuron:
 
@@ -277,14 +275,52 @@ Additionally, if the synapse requires it, specify the ``"post_ports"`` entry to 
 
    generate_target(...,
                    codegen_opts={...,
-                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_dend",
-                                                           "synapse": "third_factor_stdp",
-                                                           "post_ports": ["post_spikes",
-                                                                          ["I_post_dend", "I_dend"]]}]})
+                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_neuron",
+                                                           "synapses": {"stdp_synapse": {"post_ports": ["post_spikes"]}}}]})
 
-This specifies that the neuron ``iaf_psc_exp_dend`` has to be generated paired with the synapse ``third_factor_stdp``, and that the input ports ``post_spikes`` and ``I_post_dend`` in the synapse are to be connected to the postsynaptic partner. For the ``I_post_dend`` input port, the corresponding variable in the (postsynaptic) neuron is called ``I_dend``. Note that inline expressions can also be used; in this example in case ``I_dend`` had been an inline expression in the postsynaptic neuron.
+This specifies that the neuron ``iaf_psc_exp`` has to be generated paired with the synapse ``stdp_synapse``, and that the (spiking) input port ``post_spikes`` in the synapse is to be connected to the postsynaptic partner.
 
-To prevent the NESTML code generator from moving specific variables from synapse into postsynaptic neuron, the code generation option ``strictly_synaptic_vars`` may be used (see https://nestml.readthedocs.io/en/latest/pynestml.transformers.html#pynestml.transformers.synapse_post_neuron_transformer.SynapsePostNeuronTransformer).
+Owing to the "co-generation" of neuron and synapse models, NESTML generates the model names with the associated neuron and synapse names. For the example above, the neuron name is changed to ``"iaf_psc_exp__with_stdp_synapse"``, and similarly, the synapse name to ``"stdp_synapse__with_iaf_psc_exp"`` during the code generation. Note that the modified neuron and synapse model names must be used in the simulation script for creating neurons and connections.
+
+Alternatively, the modified model names can also be obtained using ``NESTCodeGeneratorUtils.generate_code_for()``, which internally calls the ``generate_nest_target()`` function, and returns the modified model names. For example:
+
+.. code-block:: python
+
+   module_name, neuron_model_name, synapse_model_name = \
+                    NESTCodeGeneratorUtils.generate_code_for("iaf_psc_exp_neuron.nestml",
+                                                             "stdp_synapse.nestml",
+                                                             post_ports=["post_spikes"],
+                                                             logging_level="WARNING",
+                                                             codegen_opts={...}})
+
+.. note::
+
+   This function will create temporary paths for the generated code. This is especially useful in a Jupyter notebook, where the same cell (that invokes the code generation) may be run over and over again. For more control over where the code is generated, please use the function :func:`pynestml.frontend.pynestml_frontend.generate_nest_target()`.
+
+To prevent the NESTML code generator from moving specific variables from synapse into postsynaptic neuron, the code generation option ``strictly_synaptic_vars`` may be used (see :class:`pynestml.transformers.synapse_post_neuron_transformer.SynapsePostNeuronTransformer`).
+
+
+Third-factor plasticity
+~~~~~~~~~~~~~~~~~~~~~~~
+
+A synapse model can also have a "third factor" (in addition to pre and post-synaptic spikes) influencing the plasticity of the synapse. For example, a third factor to a synapse could be the dendritic action potential of its post-synaptic partner.
+
+During code generation, the third-factor variable of the synapse and its corresponding post-synaptic variable must be provided in the ``codegen_opts``. For example:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_dend_neuron",
+                                                           "synapses": {"third_factor_stdp_synapse": {"post_ports": [["I_post_dend", "I_dend"]]}}}]})
+
+This specifies that the neuron ``iaf_psc_exp_dend_neuron`` has to be generated paired with the synapse ``third_factor_stdp_synapse``, and that the (continuous-time) input port ``I_post_dend`` in the synapse is to be connected to the postsynaptic partner. The corresponding variable in the (postsynaptic) neuron is called ``I_dend``. Note that inline expressions can also be used; in this example ``I_dend`` could equivalently have been an inline expression in the postsynaptic neuron.
+
+When a continuous-time input port is defined in the synapse model which is connected to a postsynaptic neuron, a corresponding buffer is allocated in each neuron which retains the recent history of the needed state variables. Two options are available for how the buffer is implemented: a "continuous-time" based buffer, or a spike-based buffer (see the NEST code generator option ``continuous_state_buffering_method`` on :class:`pynestml.codegeneration.html#pynestml.codegeneration.nest_code_generator.NESTCodeGenerator`).
+
+By default, the "continuous-time" based buffer is selected. This covers the most general case of different synaptic delay values and a discontinuous third-factor signal. The implementation corresponds to the event-based update scheme in Fig. 4b of [Stapmanns2021]_. There, the authors observe that the storage and management of such a buffer can be expensive in terms of memory and runtime. In each time step, the value of the current dendritic current (or membrane potential, or other third factor) is appended to the buffer. The maximum length of the buffer depends on the maximum inter-spike interval of any of the presynaptic neurons.
+
+As a computationally more efficient alternative, a spike-based buffer can be selected. In this case, the third factor is not stored every timestep, but only upon the occurrence of postsynaptic (somatic) spikes. Because of the existence of a nonzero dendritic delay, the time at which the somatic spike is observed at the synapse is delayed, and the time at which the third factor is sampled should match the time of the spike at the synapse, rather than the soma. When the spike-based buffering method is used, the dendritic delay is therefore ignored, because the third factor is sampled instead at the time of the somatic spike. In the :doc:`Third-factor modulated STDP </tutorials/stdp_third_factor_active_dendrite/stdp_third_factor_active_dendrite>` tutorial, these options are explained in detail.
 
 Simulation of volume-transmitted neuromodulation in NEST can be done using "volume transmitter" devices [5]_. These are event-based and should correspond to a "spike" type input port in NESTML. The code generator options keyword ``"vt_ports"`` can be used here.
 
@@ -292,27 +328,100 @@ Simulation of volume-transmitted neuromodulation in NEST can be done using "volu
 
    generate_target(...,
                    codegen_opts={...,
-                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_dend",
-                                                           "synapse": "third_factor_stdp",
-                                                            "vt_ports": ["dopa_spikes"]}]})
+                                 "neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_dend_neuron",
+                                                           "synapses": {"third_factor_stdp_synapse": {...}},
+                                                           "vt_ports": ["dopa_spikes"]}]})
+
+Multiple synapses
+~~~~~~~~~~~~~~~~~
+
+Any number of synapse models can be used in combination with one postsynaptic neuron model. Each synapse can be specified individually in the ``neuron_synapse_pairs`` code generator option, and for each synapse, any number of third factors as well as a volume transmitter port can optionally be specified, for instance as follows:
+
+.. code-block:: python
+
+   generate_nest_target(...,
+                        codegen_opts={"neuron_synapse_pairs": [{"neuron": "iaf_psc_exp_neuron",
+                                                                "synapses": {"stdp_nn_symm_vt_synapse": {"post_ports": ["post_spikes"],
+                                                                                                         "vt_ports": ["mod_spikes"]},
+                                                                             "stdp_nn_restr_symm_synapse": {"post_ports": ["post_spikes"]}},
+                                                                ...}]})
+
+For a full demonstration of this feature, please see `test_neuron_with_multiple_different_plastic_synapses.py <https://github.com/nest/nestml/blob/main/tests/nest_tests/test_neuron_with_multiple_different_plastic_synapses.py>`_.
 
 
-Third-factor plasticity
-~~~~~~~~~~~~~~~~~~~~~~~
+Synaptic delay
+~~~~~~~~~~~~~~
 
-When a continuous-time input port is defined in the synapse model which is connected to a postsynaptic neuron, a corresponding buffer is allocated in each neuron which retains the recent history of the needed state variables. Two options are available for how the buffer is implemented: a "continuous-time" based buffer, or a spike-based buffer (see the NEST code generator option ``continuous_state_buffering_method`` on https://nestml.readthedocs.io/en/latest/pynestml.codegeneration.html#pynestml.codegeneration.nest_code_generator.NESTCodeGenerator).
+In NEST, all synapses are expected to specify a nonzero dendritic delay, that is, the delay between arrival of a spike at the dendritic spine and the time at which its effects are felt at the soma (or conversely, the delay between a somatic action potential and the arrival at the dendritic spine due to dendritic backpropagation). Dendritic delays are managed entirely by NEST and can in principle not be read from or written to from inside the NESTML model. However, in some cases it can be useful to read the delay from inside the synapse. This can be achieved by using the code generator option ``delay_variable``.
 
-By default, the "continuous-time" based buffer is selected. This covers the most general case of different synaptic delay values and a discontinuous third-factor signal. The implementation corresponds to the event-based update scheme in Fig. 4b of [Stapmanns2021]_. There, the authors observe that the storage and management of such a buffer can be expensive in terms of memory and runtime. In each time step, the value of the current dendritic current (or membrane potential, or other third factor) is appended to the buffer. The maximum length of the buffer depends on the maximum inter-spike interval of any of the presynaptic neurons.
+For example, given the following model:
 
-As a computationally more efficient alternative, a spike-based buffer can be selected. In this case, the third factor is not stored every timestep, but only upon the occurrence of postsynaptic (somatic) spikes. Because of the existence of a nonzero dendritic delay, the time at which the somatic spike is observed at the synapse is delayed, and the time at which the third factor is sampled should match the time of the spike at the synapse, rather than the soma. When the spike-based buffering method is used, the dendritic delay is therefore ignored, because the third factor is sampled instead at the time of the somatic spike.
+.. code:: nestml
+
+   model my_synapse:
+       parameters:
+           d ms = 1 ms
+
+the variable might be specified as:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "delay_variable": {"my_synapse": "d"}})
+
+The parameter can then be set in NEST:
+
+.. code-block:: python
+
+   nest.Connect(pre, post, syn_spec={"delay": 2.5})
+
+and subsequently read out from NESTML:
+
+.. code:: nestml
+
+   model my_synapse:
+       onReceive(pre_spikes):
+           print("dendritic delay = {d}")
+
+This will print the string ``dendritic_delay = 2.5``.
 
 
+Axonal delays
+~~~~~~~~~~~~~
+
+Recent versions of NEST Simulator (see `nest-simulator#2989 <https://github.com/nest/nest-simulator/pull/2989>`_) can split the transmission delay of a synapse into a dendritic and an axonal part. A presynaptic spike emitted at time :math:`t_\text{pre}` reaches the synapse after the axonal delay, at :math:`t_\text{pre} + d_\text{axonal}`, and the postsynaptic neuron after the total delay :math:`d_\text{axonal} + d_\text{dendritic}`; a postsynaptic spike emitted at time :math:`t_\text{post}` reaches the synapse after the dendritic delay, at :math:`t_\text{post} + d_\text{dendritic}`. For spike-timing dependent plasticity, what matters is the order in which pre- and postsynaptic spikes reach the synapse.
+
+By default, generated synapses store a single delay (set using the ``delay`` parameter in NEST), which is interpreted as purely dendritic. To generate a synapse with separate dendritic and axonal delays, list it in the code generator option ``axonal_delay_synapses``:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "axonal_delay_synapses": ["my_synapse"]})
+
+Such synapses take the parameters ``dendritic_delay`` and ``axonal_delay`` *instead of* ``delay``; passing ``delay`` raises an error, because it is ambiguous how the total delay should be split. The total delay can still be read out as ``delay``. If a ``delay_variable`` is specified, it corresponds to the total delay and can only be read.
+
+.. code-block:: python
+
+   nest.Connect(pre, post, syn_spec={"synapse_model": "my_synapse_nestml",
+                                     "dendritic_delay": 1.,
+                                     "axonal_delay": 5.})
+
+For synapses that are co-generated with a postsynaptic neuron (see :ref:`Generating code for plastic synapses`), the processing of pre- and postsynaptic spikes takes both delays into account. If the axonal delay is at least as large as the dendritic delay, a postsynaptic spike can occur after a presynaptic spike has already been delivered (and processed by the synapse), and yet reach the synapse before the presynaptic spike does. In this case, the synapse is retrospectively corrected: it is reverted to its state before the presynaptic spike, the processing of the presynaptic spike is repeated (taking the postsynaptic spike into account), and the weight of the spike that was already sent to the postsynaptic neuron is corrected. Some limitations apply to synapses with predominantly axonal delays (an axonal delay of at least the dendritic delay):
+
+- The postsynaptic neuron needs to be derived from ``ArchivingNode`` (the default) or ``AxonalDelayArchivingNode`` (see the ``neuron_parent_class`` code generator option).
+- Neuromodulated synapses (with ``vt_ports``) and synapses that buffer continuous-time postsynaptic state variables (``continuous_state_buffering_method = "continuous_time_buffer"``) are not supported.
+- Structural plasticity is not supported, and connections cannot be changed after the simulation has started.
+- If the synapse draws random numbers when processing a presynaptic spike, these will be drawn again when the processing is repeated, and the outcome can differ from the original one. If a spike was not emitted originally, it cannot be added retrospectively.
+
+Generated neuron models derived from ``ArchivingNode`` or ``AxonalDelayArchivingNode`` can be the target of NESTML synapses with predominantly axonal delays. ``AxonalDelayArchivingNode`` provides only the mechanism for retrospective corrections, whereas ``ArchivingNode`` additionally keeps the postsynaptic spike history that is read by the NEST built-in STDP synapses. If the neuron is also connected to by NEST built-in synapses with predominantly axonal delays, such as ``stdp_pl_synapse_hom_ax_delay``, it needs to be derived from ``ArchivingNode``. If it is only the target of NESTML synapses, ``AxonalDelayArchivingNode`` can be used instead, which avoids keeping this additional spike history.
 
 
-Dendritic delay and synaptic weight
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Synaptic weights
+~~~~~~~~~~~~~~~~~
 
-In NEST, all synapses are expected to specify a nonzero dendritic delay, that is, the delay between arrival of a spike at the dendritic spine and the time at which its effects are felt at the soma (or conversely, the delay between a somatic action potential and the arrival at the dendritic spine due to dendritic backpropagation). As delays and weights are hard-wired into the NEST C++ base classes for the NESTML synapse classes, special annotations must be made in the NESTML model to indicate which state variables or parameters correspond to weight and delay. To indicate the correspondence, use the code generator options ``delay_variable`` and ``weight_variable``. For example, given the following model:
+As synaptic weights are hard-wired into the NEST C++ base class for the NESTML synapse class, a special annotation must be made in the code generation options to indicate which state variable or parameter corresponds to the weight. To indicate the correspondence, use the code generator option ``weight_variable``. For example, given the following model:
 
 .. code:: nestml
 
@@ -320,16 +429,12 @@ In NEST, all synapses are expected to specify a nonzero dendritic delay, that is
        state:
            w real = 1.
 
-       parameters:
-           dend_delay ms = 1 ms
-
-the variables might be specified as:
+the variable might be specified as:
 
 .. code-block:: python
 
    generate_target(...,
                    codegen_opts={...,
-                                 "delay_variable": {"my_synapse": "dend_delay"},
                                  "weight_variable": {"my_synapse": "w"}})
 
 
@@ -347,17 +452,74 @@ Compatibility with different versions of NEST
 To generate code that is compatible with particular versions of NEST Simulator, the code generator option  ``nest_version`` can be used. The option value is given as a string that corresponds to a git tag or git branch name. The following values are supported:
 
 - The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
-- ``"master"``: Latest NEST GitHub master branch version (https://github.com/nest/nest-simulator/).
-- ``"v2.20.2"``: Latest NEST 2 release.
+- ``"main"``: Latest NEST GitHub main branch version (https://github.com/nest/nest-simulator/).
+- ``"v2.20.2"``: Latest NEST 2 release. (**Be advised that support for NEST 2 will be deprecated in the next NESTML release.**)
 - ``"v3.0"``, ``"v3.1"``, ``"v3.2"``, etc.: NEST 3 release versions.
 
 For a list of the corresponding NEST Simulator repository tags, please see https://github.com/nest/nest-simulator/tags.
+
+.. warning::
+
+   The pip installation of NEST is not supported. Please use an alternative way to install NEST. See `NEST installation instructions <https://nest-simulator.readthedocs.io/en/stable/installation/developer.html#dev-install>`_.
 
 
 Random numbers
 --------------
 
 In case random numbers are needed inside the synapse, the random number generator belonging to the postsynaptic target is used.
+
+
+Running with MPI
+----------------
+
+When running NEST simulation scripts via MPI, make sure to run the NESTML code generation step in a separate, single-process script first. This then produces a dynamic library (.so or .dll file) that can be used in the MPI context (using ``nest.Install()``). Running NESTML itself in the MPI context would result in compilation/build errors.
+
+Performance optimisations
+-------------------------
+
+In neuron models, incoming spikes are by default buffered into a queue (a ``std::vector``) before being processed. This implementation is the most generic, allowing, for example, spikes with both positive and negative weights arriving at one and the same input port to be handled differently according to the sign. However, the queue can cause a degradation in runtime performance on the order of 10%. If no conditional processing of the incoming spikes is necessary, and all spikes are treated in the same, linear, time-invariant (LTI) manner, then no queue is necessary as all spike weights can be simply added together into a single floating-point variable. The code generator option ``linear_time_invariant_spiking_input_ports`` can be used to indicate for which ports the spikes can be treated in an LTI-manner.
+
+For instance, if spikes arriving at the same port are handled differently according to sign of the weight:
+
+.. code:: nestml
+
+   internals:
+       unit_psc pA = 1 pA        # Unitary postsynaptic current amplitude
+
+   input:
+       input_spikes <- spike
+
+   onReceive(input_spikes):
+       psc pA = unit_psc * get_weight(input_spikes, t)    # compute the magnitude of the postsynaptic response
+
+       # route the incoming spike on the basis of the weight: less than zero means an inhibitory spike; greater than zero means an excitatory spike
+       if psc > 0:
+           I_syn_exc += psc
+       else:
+           I_syn_inh -= psc
+
+then the system is not LTI and a queue is necessary.
+
+However, if two separate ports are used (and weights are subsequently processed in an LTI manner), the model can be formulated in a mathematically equivalent way:
+
+.. code:: nestml
+
+   internals:
+       unit_psc pA = 1 pA        # Unitary postsynaptic current amplitude
+
+   input:
+       input_spikes_exc <- spike
+       input_spikes_inh <- spike
+
+   onReceive(input_spikes_exc):
+        I_syn_exc += unit_psc * get_weight(input_spikes_exc, t)
+
+   onReceive(input_spikes_inh):
+        I_syn_inh += unit_psc * get_weight(input_spikes_inh, t)
+
+In this case, the ``linear_time_invariant_spiking_input_ports`` option can be used to specify that both ``input_spikes_exc`` and ``input_spikes_inh`` are LTI ports, for better runtime performance.
+
+
 
 
 References

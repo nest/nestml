@@ -32,7 +32,7 @@ class ASTInputBlock(ASTNode):
     .. code-block:: nestml
 
        input:
-           spike_in <- excitatory spike
+           spike_in <- spike
            current_in pA <- continuous
 
     Attributes:
@@ -52,10 +52,10 @@ class ASTInputBlock(ASTNode):
         if input_definitions is None:
             input_definitions = []
         assert (input_definitions is not None and isinstance(input_definitions, list)), \
-            '(PyNestML.AST.Input) No or wrong type of input definitions provided (%s)!' % type(input_definitions)
+            "(PyNestML.AST.Input) No or wrong type of input definitions provided (%s)!" % type(input_definitions)
         for definition in input_definitions:
             assert (definition is not None and isinstance(definition, ASTInputPort)), \
-                '(PyNestML.AST.Input) No or wrong type of input definition provided (%s)!' % type(definition)
+                "(PyNestML.AST.Input) No or wrong type of input definition provided (%s)!" % type(definition)
         self.input_definitions = input_definitions
 
     def clone(self):
@@ -77,11 +77,10 @@ class ASTInputBlock(ASTNode):
 
         return dup
 
-    def get_input_ports(self):
+    def get_input_ports(self) -> List[ASTInputPort]:
         """
         Returns the list of input ports.
         :return: a list of input ports
-        :rtype: list(ASTInputPort)
         """
         return self.input_definitions
 
@@ -104,7 +103,7 @@ class ASTInputBlock(ASTNode):
 
         my_input_ports = self.get_input_ports()
         your_input_ports = other.get_input_ports()
-        for i in range(0, len(my_input_ports)):
+        for i in range(len(my_input_ports)):
             if not my_input_ports[i].equals(your_input_ports[i]):
                 return False
 

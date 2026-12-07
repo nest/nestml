@@ -1,9 +1,9 @@
 Creating neuron models
 ----------------------
 
-* :doc:`Izhikevich tutorial </tutorials/izhikevich/nestml_izhikevich_tutorial>`
+* :doc:`Adding refractoriness to the Izhikevich neuron model </tutorials/izhikevich/nestml_izhikevich_tutorial>`
 
-  Learn how to write the Izhikevich spiking neuron model in NESTML.
+  Learn about the versatile Izhikevich neuron model, and how to endow it with an absolute refractory period.
 
 * :doc:`Spike-frequency adaptation </tutorials/spike_frequency_adaptation/nestml_spike_frequency_adaptation_tutorial>`
 
@@ -20,6 +20,10 @@ Creating neuron models
 * :doc:`Inhomogeneous Poisson generator </tutorials/inhomogeneous_poisson/inhomogeneous_poisson>`
 
   Create a model that emits spikes according to an inhomogeneous Poisson distribution.
+
+* :doc:`Galves-Löcherbach (GL) model </tutorials/gl_model/gl_model_tutorial>`
+
+  In the GL model, firing of the neuron is a stochastic event, whose probability of occurrence is a function of the membrane potential.
 
 * :doc:`Sequence learning network </tutorials/sequence_learning/sequence_learning>`
 

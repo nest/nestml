@@ -19,6 +19,8 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
+from typing import Optional
+
 from copy import copy
 from enum import Enum
 
@@ -61,6 +63,7 @@ class BlockType(Enum):
     INPUT = 7
     OUTPUT = 8
     PREDEFINED = 9
+    ON_RECEIVE = 10
 
 
 class VariableSymbol(Symbol):
@@ -144,7 +147,7 @@ class VariableSymbol(Symbol):
     def get_namespace_decorator(self, namespace):
         if namespace in self.namespace_decorators.keys():
             return self.namespace_decorators[namespace]
-        return ''
+        return ""
 
     def has_vector_parameter(self):
         """
@@ -220,20 +223,6 @@ class VariableSymbol(Symbol):
         """
         return isinstance(self.get_referenced_object(), ASTInputPort) and self.get_referenced_object().is_continuous()
 
-    def is_excitatory(self) -> bool:
-        """
-        Returns whether this symbol represents an input port with qualifier excitatory.
-        :return: True if is excitatory, otherwise False.
-        """
-        return isinstance(self.get_referenced_object(), ASTInputPort) and self.get_referenced_object().is_excitatory()
-
-    def is_inhibitory(self) -> bool:
-        """
-        Returns whether this symbol represents an input port with qualifier inhibitory.
-        :return: True if is inhibitory, otherwise False.
-        """
-        return isinstance(self.get_referenced_object(), ASTInputPort) and self.get_referenced_object().is_inhibitory()
-
     def is_state(self) -> bool:
         """
         Returns whether this variable symbol has been declared in a state block.
@@ -305,14 +294,14 @@ class VariableSymbol(Symbol):
         if self.get_referenced_object() is not None:
             source_position = str(self.get_referenced_object().get_source_position())
         else:
-            source_position = 'predefined'
-        vector_value = self.get_vector_parameter() if self.has_vector_parameter() else 'none'
+            source_position = "predefined"
+        vector_value = self.get_vector_parameter() if self.has_vector_parameter() else "none"
         typ_e = self.get_type_symbol().print_symbol()
-        recordable = 'recordable, ' if self.is_recordable else ''
-        func = 'inline, ' if self.is_inline_expression else ''
-        return 'VariableSymbol[' + self.get_symbol_name() + ', type=' \
-               + typ_e + ', ' + str(self.block_type) + ', ' + recordable + func \
-               + 'array parameter=' + vector_value + ', @' + source_position + ')'
+        recordable = "recordable, " if self.is_recordable else ""
+        func = "inline, " if self.is_inline_expression else ""
+        return "VariableSymbol[" + self.get_symbol_name() + ", type=" \
+               + typ_e + ", " + str(self.block_type) + ", " + recordable + func \
+               + "array parameter=" + vector_value + ", @" + source_position + ")"
 
     def get_type_symbol(self):
         """
@@ -422,11 +411,11 @@ class VariableSymbol(Symbol):
         Prints the stored comment.
         :return: the corresponding comment.
         """
-        ret = ''
+        ret = ""
         if not self.has_comment():
-            return ''
+            return ""
         # in the last part, delete the new line if it is the last comment, otherwise there is an ugly gap
         # between the comment and the element
         for comment in self.get_comment():
-            ret += prefix + comment + ('\n' if self.get_comment().index(comment) < len(self.get_comment()) - 1 else '')
+            ret += prefix + comment + ("\n" if self.get_comment().index(comment) < len(self.get_comment()) - 1 else "")
         return ret

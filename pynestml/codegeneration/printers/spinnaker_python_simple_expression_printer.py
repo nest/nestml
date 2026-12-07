@@ -34,7 +34,7 @@ class SpinnakerPythonSimpleExpressionPrinter(SimpleExpressionPrinter):
     """
 
     def print_simple_expression(self, node: ASTSimpleExpression) -> str:
-        if node.has_unit():
+        if node.is_numeric_literal_with_unit():
             if self._variable_printer.print(node.get_variable()) in ["1", "1.", "1.0"]:
                 return str(node.get_numeric_literal())
 
@@ -55,11 +55,11 @@ class SpinnakerPythonSimpleExpressionPrinter(SimpleExpressionPrinter):
 
         if node.is_boolean_true:
             # Spinnaker supports no bool datatype
-            return '1'
+            return "1"
 
         if node.is_boolean_false:
             # Spinnaker supports no bool datatype
-            return '0'
+            return "0"
 
         if node.is_variable() or node.is_delay_variable():
             return self._variable_printer.print(node.get_variable())

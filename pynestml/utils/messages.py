@@ -58,7 +58,6 @@ class MessageCode(Enum):
     ARG_NOT_SPIKE_INPUT = 20
     NUMERATOR_NOT_ONE = 21
     ORDER_NOT_DECLARED = 22
-    CONTINUOUS_INPUT_PORT_WITH_QUALIFIERS = 23
     BLOCK_NOT_CORRECT = 24
     VARIABLE_NOT_IN_STATE_BLOCK = 25
     WRONG_NUMBER_OF_ARGS = 26
@@ -139,15 +138,28 @@ class MessageCode(Enum):
     NON_CONSTANT_EXPONENT = 111
     RESOLUTION_FUNC_USED = 112
     TIMESTEP_FUNCTION_LEGALLY_USED = 113
-    RANDOM_FUNCTIONS_LEGALLY_USED = 113
-    EXPONENT_MUST_BE_INTEGER = 114
-    EMIT_SPIKE_OUTPUT_PORT_TYPE_DIFFERS = 115
-    CONTINUOUS_OUTPUT_PORT_MAY_NOT_HAVE_ATTRIBUTES = 116
-    INTEGRATE_ODES_ARG_HIGHER_ORDER = 117
-    DELAY_VARIABLE_NOT_SPECIFIED = 118
-    WEIGHT_VARIABLE_NOT_SPECIFIED = 119
-    DELAY_VARIABLE_NOT_FOUND = 120
-    WEIGHT_VARIABLE_NOT_FOUND = 121
+    RANDOM_FUNCTIONS_LEGALLY_USED = 114
+    EXPONENT_MUST_BE_INTEGER = 115
+    EMIT_SPIKE_OUTPUT_PORT_TYPE_DIFFERS = 116
+    CONTINUOUS_OUTPUT_PORT_MAY_NOT_HAVE_ATTRIBUTES = 117
+    INTEGRATE_ODES_ARG_HIGHER_ORDER = 118
+    DELAY_VARIABLE_NOT_SPECIFIED = 119
+    WEIGHT_VARIABLE_NOT_SPECIFIED = 120
+    DELAY_VARIABLE_NOT_FOUND = 121
+    WEIGHT_VARIABLE_NOT_FOUND = 122
+    CM_VAR_MULTIUSE = 123
+    CM_INVALID_CONVOLUTION_BUFFER = 124
+    UNKNOWN_NEURON_SYNAPSE_PAIR_MODEL = 125
+    CM_UNRESOLVED_FUNCTION_DEPENDENCY = 126
+    CM_UNRESOLVED_VARIABLE_DEPENDENCY = 127
+    CONVOLVE_NEEDS_BUFFER_PARAMETER = 128
+    CM_INTEGRATE_ODES_IGNORED = 129
+    CM_FASTEXP_ACCURACY_WARNING = 130
+    NOT_ALLOWED_TO_ASSIGN_TO_A_UNIT_TYPE = 131
+    VARIABLE_USED_AS_A_UNIT = 132
+    NO_SOLITARY_PHYSICAL_UNITS = 133
+    SPIKING_INPUT_PORT_NAME_ILLEGALLY_USED = 134
+    NEST_RANDOM_FUNCTIONS_LEGALLY_USED = 135
 
 
 class Messages:
@@ -163,17 +175,17 @@ class Messages:
         :param file_path: the path to the file
         :return: message code tuple
         """
-        message = 'Start processing \'' + file_path + '\'!'
+        message = "Start processing \"" + file_path + "\"!"
         return MessageCode.START_PROCESSING_FILE, message
 
     @classmethod
     def get_input_path_not_found(cls, path) -> Tuple[MessageCode, str]:
-        message = 'Input path ("%s") not found!' % (path)
+        message = "Input path (\"%s\") not found!" % (path)
         return MessageCode.INPUT_PATH_NOT_FOUND, message
 
     @classmethod
     def get_unknown_target_platform(cls, target: str) -> Tuple[MessageCode, str]:
-        message = "Unknown target: '" + target + "'"
+        message = "Unknown target: \"" + target + "\""
         return MessageCode.UNKNOWN_TARGET, message
 
     @classmethod
@@ -182,44 +194,44 @@ class Messages:
         Returns a message indicating that no code will be generated on this run.
         :return: a message
         """
-        message = 'No target specified: no code will be generated'
+        message = "No target specified: no code will be generated"
         return MessageCode.NO_CODE_GENERATED, message
 
     @classmethod
     def get_lexer_error(cls, msg) -> Tuple[MessageCode, str]:
-        message = 'Error occurred during lexing: ' + msg
+        message = "Error occurred during lexing: " + msg
         return MessageCode.LEXER_ERROR, message
 
     @classmethod
     def get_parser_error(cls, msg) -> Tuple[MessageCode, str]:
-        message = 'Error occurred during parsing: ' + msg
+        message = "Error occurred during parsing: " + msg
         return MessageCode.PARSER_ERROR, message
 
     @classmethod
     def get_binary_operation_not_defined(cls, lhs, operator, rhs) -> Tuple[MessageCode, str]:
-        message = 'Operation %s %s %s is not defined!' % (lhs, operator, rhs)
+        message = "Operation %s %s %s is not defined!" % (lhs, operator, rhs)
         return MessageCode.OPERATION_NOT_DEFINED, message
 
     @classmethod
     def get_binary_operation_type_could_not_be_derived(
             cls, lhs, operator, rhs, lhs_type, rhs_type) -> Tuple[MessageCode, str]:
-        message = 'The type of the expression (left-hand side = \'%s\'; binary operator = \'%s\'; right-hand side = \'%s\') could not be derived: left-hand side has type \'%s\' whereas right-hand side has type \'%s\'!' % (
+        message = "The type of the expression (left-hand side = \"%s\"; binary operator = \"%s\"; right-hand side = \"%s\") could not be derived: left-hand side has type \"%s\" whereas right-hand side has type \"%s\"!" % (
             lhs, operator, rhs, lhs_type, rhs_type)
         return MessageCode.TYPE_MISMATCH, message
 
     @classmethod
     def get_unary_operation_not_defined(cls, operator, term) -> Tuple[MessageCode, str]:
-        message = 'Operation %s%s is not defined!' % (operator, term)
+        message = "Operation %s%s is not defined!" % (operator, term)
         return MessageCode.OPERATION_NOT_DEFINED, message
 
     @classmethod
     def get_convolve_needs_buffer_parameter(cls) -> Tuple[MessageCode, str]:
-        message = 'Convolve requires a buffer variable as second parameter!'
+        message = "Convolve requires a buffer variable as second parameter!"
         return MessageCode.CONVOLVE_NEEDS_BUFFER_PARAMETER, message
 
     @classmethod
     def get_implicit_magnitude_conversion(cls, lhs, rhs, conversion_factor) -> Tuple[MessageCode, str]:
-        message = 'Implicit magnitude conversion from %s to %s with factor %s ' % (
+        message = "Implicit magnitude conversion from %s to %s with factor %s " % (
             lhs.print_symbol(), rhs.print_symbol(), conversion_factor)
         return MessageCode.IMPLICIT_CAST, message
 
@@ -241,12 +253,12 @@ class Messages:
         :return: a message
         """
         if not castable:
-            message = str(arg_nr) + '. argument of function-call \'%s\' at is wrongly typed! Expected \'%s\',' \
-                                    ' found \'%s\'!' % (function_call.get_name(), got_type.print_symbol(),
+            message = str(arg_nr) + ". argument of function-call \"%s\" at is wrongly typed! Expected \"%s\"," \
+                                    " found \"%s\"!" % (function_call.get_name(), got_type.print_symbol(),
                                                         expected_type.print_symbol())
         else:
-            message = str(arg_nr) + '. argument of function-call \'%s\' is wrongly typed! ' \
-                                    'Implicit cast from \'%s\' to \'%s\'.' % (function_call.get_name(),
+            message = str(arg_nr) + ". argument of function-call \"%s\" is wrongly typed! " \
+                                    "Implicit cast from \"%s\" to \"%s\"." % (function_call.get_name(),
                                                                               got_type.print_symbol(),
                                                                               expected_type.print_symbol())
         return MessageCode.FUNCTION_CALL_TYPE_ERROR, message
@@ -258,7 +270,7 @@ class Messages:
         :param rhs: an rhs
         :return: a message
         """
-        message = 'Type of \'%s\' could not be derived!' % rhs
+        message = "Type of \"%s\" could not be derived!" % rhs
         return MessageCode.TYPE_NOT_DERIVABLE, message
 
     @classmethod
@@ -270,7 +282,7 @@ class Messages:
         :param lhs_type: the type of the lhs
         :return: a message
         """
-        message = 'Implicit casting from (compatible) type \'%s\' to \'%s\'.' % (
+        message = "Implicit casting from (compatible) type \"%s\" to \"%s\"." % (
             rhs_type, lhs_type)
         return MessageCode.IMPLICIT_CAST, message
 
@@ -290,7 +302,7 @@ class Messages:
         :param lhs_type: the type of the lhs
         :return: a message
         """
-        message = 'Type of lhs \'%s\' does not correspond to rhs \'%s\'! LHS: \'%s\', RHS: \'%s\'!' % (
+        message = "Type of lhs \"%s\" does not correspond to rhs \"%s\"! LHS: \"%s\", RHS: \"%s\"!" % (
             lhs_expression, rhs_expression, lhs_type.print_symbol(), rhs_type.print_symbol())
         return MessageCode.CAST_NOT_POSSIBLE, message
 
@@ -302,7 +314,7 @@ class Messages:
         :param got_type: the actual type
         :return: a message
         """
-        message = 'Actual type different from expected. Expected: \'%s\', got: \'%s\'!' % (
+        message = "Actual type different from expected. Expected: \"%s\", got: \"%s\"!" % (
             expected_type.print_symbol(), got_type.print_symbol())
         return MessageCode.TYPE_DIFFERENT_FROM_EXPECTED, message
 
@@ -313,7 +325,7 @@ class Messages:
         :param variable_name: the name of the variable
         :return: a message
         """
-        message = 'No variable \'%s\' found!' % variable_name
+        message = "No variable \"%s\" found!" % variable_name
         return MessageCode.NO_VARIABLE_FOUND, message
 
     @classmethod
@@ -323,7 +335,7 @@ class Messages:
         :param input_port_name: a input_port name
         :return: a message
         """
-        message = 'No type declared for spiking input port \'%s\'!' % input_port_name
+        message = "No type declared for spiking input port \"%s\"!" % input_port_name
         return MessageCode.SPIKE_INPUT_PORT_TYPE_NOT_DEFINED, message
 
     @classmethod
@@ -333,7 +345,7 @@ class Messages:
         :param model_name: the name of the model
         :return: a message
         """
-        message = 'Model \'' + model_name + '\' contains errors. No code generated!'
+        message = "Model \"" + model_name + "\" contains errors. No code generated!"
         return MessageCode.MODEL_CONTAINS_ERRORS, message
 
     @classmethod
@@ -343,7 +355,7 @@ class Messages:
         :param model_name: the name of the model
         :return: a message
         """
-        message = 'Starts processing of the model \'' + model_name + '\''
+        message = "Starts processing of the model \"" + model_name + "\""
         return MessageCode.START_PROCESSING_MODEL, message
 
     @classmethod
@@ -354,7 +366,7 @@ class Messages:
         :param path: the path to the file
         :return: a message
         """
-        message = 'Successfully generated code for the model: \'' + model_name + '\' in: \'' + path + '\' !'
+        message = "Successfully generated code for the model: \"" + model_name + "\" in: \"" + path + "\" !"
         return MessageCode.CODE_SUCCESSFULLY_GENERATED, message
 
     @classmethod
@@ -364,7 +376,7 @@ class Messages:
         :param path: the path to the generated file
         :return: a message
         """
-        message = 'Successfully generated NEST module code in \'' + path + '\' !'
+        message = "Successfully generated NEST module code in \"" + path + "\" !"
         return MessageCode.MODULE_SUCCESSFULLY_GENERATED, message
 
     @classmethod
@@ -374,7 +386,7 @@ class Messages:
         :param variable_name: a variable name
         :return: a message
         """
-        message = 'Variable \'%s\' used before declaration!' % variable_name
+        message = "Variable \"%s\" used before declaration!" % variable_name
         return MessageCode.VARIABLE_USED_BEFORE_DECLARATION, message
 
     @classmethod
@@ -384,7 +396,7 @@ class Messages:
         :param variable_name: a variable name
         :return: a message
         """
-        message = 'Variable \'%s\' not defined!' % variable_name
+        message = "Variable \"%s\" not defined!" % variable_name
         return MessageCode.NO_VARIABLE_FOUND, message
 
     @classmethod
@@ -394,7 +406,7 @@ class Messages:
         :param variable_name: a variable name
         :return: a message
         """
-        message = 'Variable \'%s\' defined recursively!' % variable_name
+        message = "Variable \"%s\" defined recursively!" % variable_name
         return MessageCode.VARIABLE_DEFINED_RECURSIVELY, message
 
     @classmethod
@@ -404,7 +416,7 @@ class Messages:
         :param buffer_name: a buffer name
         :return: a message
         """
-        message = 'Value assigned to buffer \'%s\'!' % buffer_name
+        message = "Value assigned to buffer \"%s\"!" % buffer_name
         return MessageCode.VALUE_ASSIGNED_TO_BUFFER, message
 
     @classmethod
@@ -414,7 +426,7 @@ class Messages:
         :param func_name: the name of the function
         :return: a message
         """
-        message = 'First argument of \'%s\' not a kernel or equation!' % func_name
+        message = "First argument of \"%s\" not a kernel or equation!" % func_name
         return MessageCode.ARG_NOT_KERNEL_OR_EQUATION, message
 
     @classmethod
@@ -424,7 +436,7 @@ class Messages:
         :param func_name: the name of the function
         :return: a message
         """
-        message = 'Second argument of \'%s\' not a spiking input port!' % func_name
+        message = "Second argument of \"%s\" not a spiking input port!" % func_name
         return MessageCode.ARG_NOT_SPIKE_INPUT, message
 
     @classmethod
@@ -434,7 +446,7 @@ class Messages:
         :param unit: the name of the unit
         :return: a message
         """
-        message = 'Numeric numerator of unit \'%s\' not 1!' % unit
+        message = "Numeric numerator of unit \"%s\" not 1!" % unit
         return MessageCode.NUMERATOR_NOT_ONE, message
 
     @classmethod
@@ -444,7 +456,7 @@ class Messages:
         :param lhs: the name of the variable
         :return: a message
         """
-        message = 'Order of differential equation for %s is not declared!' % lhs
+        message = "Order of differential equation for %s is not declared!" % lhs
         return MessageCode.ORDER_NOT_DECLARED, message
 
     @classmethod
@@ -456,9 +468,9 @@ class Messages:
         :return: a message
         """
         if missing:
-            message = block + ' block not defined!'
+            message = block + " block not defined!"
         else:
-            message = block + ' block defined more than once!'
+            message = block + " block defined more than once!"
 
         return MessageCode.BLOCK_NOT_CORRECT, message
 
@@ -469,7 +481,7 @@ class Messages:
         :param variable_name: the name of the variable of an equation which is not defined in an equations block
         :return: a message
         """
-        message = 'Ode equation lhs-variable \'%s\' not defined in state block!' % variable_name
+        message = "ODE left-hand side variable \"%s\" not defined in state block!" % variable_name
         return MessageCode.VARIABLE_NOT_IN_STATE_BLOCK, message
 
     @classmethod
@@ -481,7 +493,7 @@ class Messages:
         :param got: the given number of arguments
         :return: a message
         """
-        message = 'Wrong number of arguments in function-call \'%s\'! Expected \'%s\', found \'%s\'.' % (function_call, expected, got)
+        message = "Wrong number of arguments in function-call \"%s\"! Expected \"%s\", found \"%s\"." % (function_call, expected, got)
         return MessageCode.WRONG_NUMBER_OF_ARGS, message
 
     @classmethod
@@ -491,7 +503,7 @@ class Messages:
         :param name: the name of the rhs variable
         :return: a message
         """
-        message = 'Function variable \'%s\' has no right-hand side!' % name
+        message = "Function variable \"%s\" has no right-hand side!" % name
         return MessageCode.NO_RHS, message
 
     @classmethod
@@ -501,7 +513,7 @@ class Messages:
         :param names: a list of variables
         :return: a message
         """
-        message = 'Function declared with several variables (%s)!' % names
+        message = "Function declared with several variables (%s)!" % names
         return MessageCode.SEVERAL_LHS, message
 
     @classmethod
@@ -513,9 +525,9 @@ class Messages:
         :return: a message
         """
         if predefined:
-            message = 'Predefined function \'%s\' redeclared!' % name
+            message = "Predefined function \"%s\" redeclared!" % name
         else:
-            message = 'Function \'%s\' redeclared!' % name
+            message = "Function \"%s\" redeclared!" % name
 
         return MessageCode.FUNCTION_REDECLARED, message
 
@@ -526,7 +538,7 @@ class Messages:
         :param name: the name of the variable which does not have a defined ode
         :return: a message
         """
-        message = 'Variable \'%s\' not provided with an ODE!' % name
+        message = "Variable \"%s\" not provided with an ODE!" % name
         return MessageCode.NO_ODE, message
 
     @classmethod
@@ -536,7 +548,7 @@ class Messages:
         :param name: the name of the variable which does not have a initial value
         :return: a message
         """
-        message = 'Initial value of ode variable \'%s\' not provided!' % name
+        message = "Initial value of ode variable \"%s\" not provided!" % name
         return MessageCode.NO_INIT_VALUE, message
 
     @classmethod
@@ -546,7 +558,7 @@ class Messages:
         :param name: the name of the model which has been redeclared.
         :return: a message
         """
-        message = 'Model \'%s\' redeclared!' % name
+        message = "Model \"%s\" redeclared!" % name
         return MessageCode.MODEL_REDECLARED, message
 
     @classmethod
@@ -556,7 +568,7 @@ class Messages:
         :param name: the name of the function which collides to nest
         :return: a message
         """
-        message = 'Function \'%s\' collides with NEST namespace!' % name
+        message = "Function \"%s\" collides with NEST namespace!" % name
         return MessageCode.NEST_COLLISION, message
 
     @classmethod
@@ -566,7 +578,7 @@ class Messages:
         :param name: the name of the kernel
         :return: message
         """
-        message = 'Kernel \'%s\' used outside convolve!' % name
+        message = "Kernel \"%s\" used outside convolve!" % name
         return MessageCode.KERNEL_OUTSIDE_CONVOLVE, message
 
     @classmethod
@@ -578,7 +590,7 @@ class Messages:
         :param art2: the second artifact name
         :return: a message
         """
-        message = 'Name collision of \'%s\' in \'%s\' and \'%s\'!' % (
+        message = "Name collision of \"%s\" in \"%s\" and \"%s\"!" % (
             name, art1, art2)
         return MessageCode.NAME_COLLISION, message
 
@@ -589,7 +601,7 @@ class Messages:
         :param name: the name of the variable for which a type has not been specified.
         :return: a message
         """
-        message = 'Data type of \'%s\' at not specified!' % name
+        message = "Data type of \"%s\" at not specified!" % name
         return MessageCode.TYPE_NOT_SPECIFIED, message
 
     @classmethod
@@ -599,7 +611,7 @@ class Messages:
         :param name: the name of the element for which a type is not allowed.
         :return: a message
         """
-        message = 'No data type allowed for \'%s\'!' % name
+        message = "No data type allowed for \"%s\"!" % name
         return MessageCode.NO_TYPE_ALLOWED, message
 
     @classmethod
@@ -609,7 +621,7 @@ class Messages:
         :param name: the name of variable to which an assignment is not allowed.
         :return: a message
         """
-        message = 'Assignment to \'%s\' not allowed!' % name
+        message = "Assignment to \"%s\" not allowed!" % name
         return MessageCode.NO_ASSIGNMENT_ALLOWED, message
 
     @classmethod
@@ -619,7 +631,7 @@ class Messages:
         :param name: the name of the variable
         :return: a message
         """
-        message = '\'%s\' not a variable!' % name
+        message = "\"%s\" not a variable!" % name
         return MessageCode.NOT_A_VARIABLE, message
 
     @classmethod
@@ -629,7 +641,7 @@ class Messages:
         :param keyword: the keyword which has been used multiple times
         :return: a message
         """
-        message = 'Buffer specified with multiple \'%s\' keywords!' % keyword
+        message = "Buffer specified with multiple \"%s\" keywords!" % keyword
         return MessageCode.MULTIPLE_KEYWORDS, message
 
     @classmethod
@@ -640,7 +652,7 @@ class Messages:
         :param non_vector: the non-vector lhs
         :return: a message
         """
-        message = 'Vector value \'%s\' used in a non-vector declaration of variables \'%s\'!' % (
+        message = "Vector value \"%s\" used in a non-vector declaration of variables \"%s\"!" % (
             vector, non_vector)
         return MessageCode.VECTOR_IN_NON_VECTOR, message
 
@@ -654,9 +666,9 @@ class Messages:
         :return: a message
         """
         if predefined:
-            message = 'Predefined variable \'%s\' redeclared!' % name
+            message = "Predefined variable \"%s\" redeclared!" % name
         else:
-            message = 'Variable \'%s\' redeclared !' % name
+            message = "Variable \"%s\" redeclared !" % name
 
         return MessageCode.VARIABLE_REDECLARED, message
 
@@ -666,7 +678,7 @@ class Messages:
         Indicates that a given function has no return statement although required.
         :return: a message
         """
-        message = 'Return statement expected!'
+        message = "Return statement expected!"
         return MessageCode.NO_RETURN, message
 
     @classmethod
@@ -677,7 +689,7 @@ class Messages:
         :param name: the statement.
         :return: a message
         """
-        message = '\'%s\' not the last statement!' % name
+        message = "\"%s\" not the last statement!" % name
         return MessageCode.NOT_LAST_STATEMENT, message
 
     @classmethod
@@ -687,7 +699,7 @@ class Messages:
         :param name: the name of the function.
         :return: a message
         """
-        message = 'Function \'%s\' is not declared!' % name
+        message = "Function \"%s\" is not declared!" % name
         return MessageCode.FUNCTION_NOT_DECLARED, message
 
     @classmethod
@@ -697,7 +709,7 @@ class Messages:
         :param name: the name which could not be resolved
         :return: a message
         """
-        message = 'Could not resolve symbol \'%s\'!' % name
+        message = "Could not resolve symbol \"%s\"!" % name
         return MessageCode.SYMBOL_NOT_RESOLVED, message
 
     @classmethod
@@ -707,7 +719,7 @@ class Messages:
         :param name: the name of the unit.
         :return: a new code,message tuple
         """
-        message = 'Unit does not exist (%s).' % name
+        message = "Unit does not exist (%s)." % name
         return MessageCode.NO_UNIT, message
 
     @classmethod
@@ -718,27 +730,27 @@ class Messages:
         :param name: the name of the variable
         :return: a nes code,message tuple
         """
-        message = 'Not convertible unit \'%s\' used, 1 assumed as factor!' % name
+        message = "Not convertible unit \"%s\" used, 1 assumed as factor!" % name
         return MessageCode.NOT_NEUROSCIENCE_UNIT, message
 
     @classmethod
     def get_ode_needs_consistent_units(cls, name: str, differential_order: int, lhs_type, rhs_type) -> Tuple[MessageCode, str]:
-        message = 'ODE definition for \''
+        message = "ODE definition for \""
         if differential_order > 1:
-            message += 'd^' + str(differential_order) + ' ' + \
-                name + ' / dt^' + str(differential_order) + '\''
+            message += "d^" + str(differential_order) + " " + \
+                name + " / dt^" + str(differential_order) + "\""
         if differential_order > 0:
-            message += 'd ' + name + ' / dt\''
+            message += "d " + name + " / dt\""
         else:
-            message += '\'' + str(name) + '\''
-        message += ' has inconsistent units: expected \'' + \
-            lhs_type.print_symbol() + '\', got \'' + rhs_type.print_symbol() + '\''
+            message += "\"" + str(name) + "\""
+        message += " has inconsistent units: expected \"" + \
+            lhs_type.print_symbol() + "\", got \"" + rhs_type.print_symbol() + "\""
         return MessageCode.ODE_NEEDS_CONSISTENT_UNITS, message
 
     @classmethod
     def get_ode_function_needs_consistent_units(cls, name: str, declared_type, expression_type) -> Tuple[MessageCode, str]:
-        message = 'ODE function definition for \'' + name + '\' has inconsistent units: expected \'' + \
-            declared_type.print_symbol() + '\', got \'' + expression_type.print_symbol() + '\''
+        message = "ODE function definition for \"" + name + "\" has inconsistent units: expected \"" + \
+            declared_type.print_symbol() + "\", got \"" + expression_type.print_symbol() + "\""
         return MessageCode.ODE_FUNCTION_NEEDS_CONSISTENT_UNITS, message
 
     @classmethod
@@ -748,7 +760,7 @@ class Messages:
         :param name: the name of the variable
         :return: a tuple containing message code and message text
         """
-        message = 'Variable \'%s\' has the same name as a physical unit!' % name
+        message = "Variable \"%s\" has the same name as a physical unit!" % name
         return MessageCode.VARIABLE_WITH_SAME_NAME_AS_UNIT, message
 
     @classmethod
@@ -758,7 +770,7 @@ class Messages:
         :param name: the name of the model
         :return: a code, message tuple
         """
-        message = 'Starting code generation for model \'%s\'' % name
+        message = "Starting code generation for model \"%s\"" % name
         return MessageCode.ANALYSING_TRANSFORMING_MODEL, message
 
     @classmethod
@@ -777,10 +789,10 @@ class Messages:
         :param name: the name of the model
         :return: a code, message tuple
         """
-        message = 'In function \'' + function_name + '\': actual derived type of templated parameter ' + \
-            str(failing_arg_idx + 1) + ' is \'' + failing_arg_type_str + '\', which is inconsistent with that of parameter(s) ' + \
-            ', '.join([str(_ + 1) for _ in other_args_idx]) + \
-            ', which has/have type \'' + other_type_str + '\''
+        message = "In function \"" + function_name + "\": actual derived type of templated parameter " + \
+            str(failing_arg_idx + 1) + " is \"" + failing_arg_type_str + "\", which is inconsistent with that of parameter(s) " + \
+            ", ".join([str(_ + 1) for _ in other_args_idx]) + \
+            ", which has/have type \"" + other_type_str + "\""
         return MessageCode.TEMPLATED_ARG_TYPES_INCONSISTENT, message
 
     @classmethod
@@ -807,14 +819,13 @@ class Messages:
         Unknown type or unit literal.
         :param provided_type_str: the provided type as a string
         """
-        message = "Unknown type or unit literal: " + provided_type_str
+        message = "Unknown type or unit literal: \"" + provided_type_str + "\""
         return MessageCode.UNKNOWN_TYPE, message
 
     @classmethod
     def astdatatype_type_symbol_could_not_be_derived(cls) -> Tuple[MessageCode, str]:
         """
-        Unknown type or unit literal.
-        :param provided_type_str: the provided type as a string
+        Type symbol could not be derived.
         """
         message = "ASTDataType type symbol could not be derived"
         return MessageCode.ASTDATATYPE_TYPE_SYMBOL_COULD_NOT_BE_DERIVED, message
@@ -825,16 +836,8 @@ class Messages:
         Indicates that an emit_spike() function was called, but no spiking output port has been defined.
         :return: a (code, message) tuple
         """
-        message = 'emit_spike() function was called, but no spiking output port has been defined!'
+        message = "emit_spike() function was called, but no spiking output port has been defined!"
         return MessageCode.EMIT_SPIKE_FUNCTION_BUT_NO_OUTPUT_PORT, message
-
-    @classmethod
-    def get_output_port_type_differs(cls) -> Tuple[MessageCode, str]:
-        """
-        Indicates that an emit_spike() function was called, but with different parameter types than the output port was defined with.
-        """
-        message = 'emit_spike() function was called, but with different parameter types than the output port was defined with!'
-        return MessageCode.EMIT_SPIKE_OUTPUT_PORT_TYPE_DIFFERS, message
 
     @classmethod
     def get_kernel_wrong_type(cls,
@@ -845,7 +848,7 @@ class Messages:
         """
         Returns a message indicating that the type of a kernel is wrong.
         :param kernel_name: the name of the kernel
-        :param differential_order: differential order of the kernel left-hand side, e.g. 2 if the kernel is g''
+        :param differential_order: differential order of the kernel left-hand side, e.g. 2 if the kernel is g""
         :param actual_type: the name of the actual type that was found in the model
         """
         if differential_order == 0:
@@ -854,7 +857,7 @@ class Messages:
             assert differential_order > 0
             expected_type_str = "s**-%d" % differential_order
 
-        message = 'Kernel \'%s\' was found to be of type \'%s\' (should be %s)!' % (kernel_name, actual_type, expected_type_str)
+        message = "Kernel \"%s\" was found to be of type \"%s\" (should be %s)!" % (kernel_name, actual_type, expected_type_str)
 
         return MessageCode.KERNEL_WRONG_TYPE, message
 
@@ -870,18 +873,18 @@ class Messages:
         :param actual_type: the name of the actual type that was found in the model
         :param expected_type: the name of the type that was expected
         """
-        message = 'Initial value \'%s\' was found to be of type \'%s\' (should be %s)!' % (
+        message = "Initial value \"%s\" was found to be of type \"%s\" (should be %s)!" % (
             iv_name, actual_type, expected_type)
         return MessageCode.KERNEL_IV_WRONG_TYPE, message
 
     @classmethod
     def get_no_files_in_input_path(cls, path: str) -> Tuple[MessageCode, str]:
-        message = "No files found matching '*.nestml' in provided input path '" + path + "'"
+        message = "No files found matching \"*.nestml\" in provided input path \"" + path + "\""
         return MessageCode.NO_FILES_IN_INPUT_PATH, message
 
     @classmethod
     def get_state_variables_not_initialized(cls, var_name: str) -> Tuple[MessageCode, str]:
-        message = "The variable \'%s\' is not initialized." % var_name
+        message = "The variable \"%s\" is not initialized." % var_name
         return MessageCode.STATE_VARIABLES_NOT_INITIALZED, message
 
     @classmethod
@@ -892,25 +895,25 @@ class Messages:
     @classmethod
     def get_template_root_path_created(cls, templates_root_dir: str) -> Tuple[MessageCode, str]:
         message = "Given template root path is not an absolute path. " \
-                  "Creating the absolute path with default templates directory '" + \
-            templates_root_dir + "'"
+                  "Creating the absolute path with default templates directory \"" + \
+            templates_root_dir + "\""
         return MessageCode.TEMPLATE_ROOT_PATH_CREATED, message
 
     @classmethod
     def get_vector_parameter_wrong_block(cls, var, block) -> Tuple[MessageCode, str]:
-        message = "The vector parameter '" + var + "' is declared in the wrong block '" + block + "'. " \
+        message = "The vector parameter \"" + var + "\" is declared in the wrong block \"" + block + "\". " \
                   "The vector parameter can only be declared in parameters or internals block."
         return MessageCode.VECTOR_PARAMETER_WRONG_BLOCK, message
 
     @classmethod
     def get_vector_parameter_wrong_type(cls, var) -> Tuple[MessageCode, str]:
-        message = "The vector parameter '" + var + "' is of the wrong type. " \
+        message = "The vector parameter \"" + var + "\" is of the wrong type. " \
                   "The vector parameter can be only of type integer."
         return MessageCode.VECTOR_PARAMETER_WRONG_TYPE, message
 
     @classmethod
     def get_vector_parameter_wrong_size(cls, var, value) -> Tuple[MessageCode, str]:
-        message = "The vector parameter '" + var + "' has value '" + value + "' " \
+        message = "The vector parameter \"" + var + "\" has value \"" + value + "\" " \
                   "which is less than or equal to 0."
         return MessageCode.VECTOR_PARAMETER_WRONG_SIZE, message
 
@@ -926,7 +929,7 @@ class Messages:
 
     @classmethod
     def get_function_is_delay_variable(cls, func) -> Tuple[MessageCode, str]:
-        message = "Function '" + func + "' is not a function but a delay variable."
+        message = "Function \"" + func + "\" is not a function but a delay variable."
         return MessageCode.DELAY_VARIABLE, message
 
     @classmethod
@@ -942,10 +945,10 @@ class Messages:
         :return: a message
         """
 
-        message = "No gating variables found inside declaration of '" + \
-            cm_inline_expr.variable_name + "', "
-        message += "\nmeaning no variable ends with the suffix '_" + \
-            ion_channel_name + "' here. "
+        message = "No gating variables found inside declaration of \"" + \
+            cm_inline_expr.variable_name + "\", "
+        message += "\nmeaning no variable ends with the suffix \"_" + \
+            ion_channel_name + "\" here. "
         message += "This suffix indicates that a variable is a gating variable. "
         message += "At least one gating variable is expected to exist."
 
@@ -957,9 +960,9 @@ class Messages:
             cm_inline_expr: ASTInlineExpression,
             bad_variable_name: str,
             ion_channel_name: str) -> Tuple[MessageCode, str]:
-        message = "Variable name '" + bad_variable_name + \
-            "' seems to be used multiple times"
-        message += "' inside inline expression '" + cm_inline_expr.variable_name + "'. "
+        message = "Variable name \"" + bad_variable_name + \
+            "\" seems to be used multiple times"
+        message += "\" inside inline expression \"" + cm_inline_expr.variable_name + "\". "
         message += "\nVariables are not allowed to occur multiple times here."
 
         return MessageCode.CM_VARIABLE_NAME_MULTI_USE, message
@@ -970,25 +973,25 @@ class Messages:
             ion_channel_name: str,
             variable_name: str,
             function_name: str) -> Tuple[MessageCode, str]:
-        message = "Implementation of a function called '" + function_name + "' not found. "
-        message += "It is expected because of variable '" + \
-            variable_name + "' in the ion channel '" + ion_channel_name + "'"
+        message = "Implementation of a function called \"" + function_name + "\" not found. "
+        message += "It is expected because of variable \"" + \
+            variable_name + "\" in the ion channel \"" + ion_channel_name + "\""
         return MessageCode.CM_FUNCTION_MISSING, message
 
     @classmethod
     def get_expected_cm_function_wrong_args_count(
             cls, ion_channel_name: str, variable_name, astfun: ASTFunction) -> Tuple[MessageCode, str]:
-        message = "Function '" + astfun.name + \
-            "' is expected to have exactly one Argument. "
-        message += "It is related to variable '" + variable_name + \
-            "' in the ion channel '" + ion_channel_name + "'"
+        message = "Function \"" + astfun.name + \
+            "\" is expected to have exactly one Argument. "
+        message += "It is related to variable \"" + variable_name + \
+            "\" in the ion channel \"" + ion_channel_name + "\""
         return MessageCode.CM_FUNCTION_BAD_NUMBER_ARGS, message
 
     @classmethod
     def get_expected_cm_function_bad_return_type(
             cls, ion_channel_name: str, astfun: ASTFunction) -> Tuple[MessageCode, str]:
-        message = "'" + ion_channel_name + "' channel function '" + \
-            astfun.name + "' must return real. "
+        message = "\"" + ion_channel_name + "\" channel function \"" + \
+            astfun.name + "\" must return real. "
         return MessageCode.CM_FUNCTION_BAD_RETURN_TYPE, message
 
     @classmethod
@@ -997,8 +1000,8 @@ class Messages:
                                                     expected_variables_to_reason: dict) -> Tuple[MessageCode, str]:
         message = "The following variables not found:\n"
         for missing_var, proper_location in missing_variable_to_proper_block.items():
-            message += "Variable with name '" + missing_var
-            message += "' not found but expected to exist inside of " + \
+            message += "Variable with name \"" + missing_var
+            message += "\" not found but expected to exist inside of " + \
                 proper_location + " because of position "
             message += str(
                 expected_variables_to_reason[missing_var].get_source_position()) + "\n"
@@ -1011,19 +1014,18 @@ class Messages:
 
     @classmethod
     def get_v_comp_variable_value_missing(cls, neuron_name: str, missing_variable_name) -> Tuple[MessageCode, str]:
-        message = "Missing state variable '" + missing_variable_name
-        message += "' inside of neuron '" + neuron_name + "'. "
-        message += "You have passed NEST_COMPARTMENTAL flag to the generator, thereby activating compartmental mode."
-        message += "In this mode, such variable must be declared in the state block.\n"
+        message = "Missing state variable \"" + missing_variable_name
+        message += "\" inside of neuron \"" + neuron_name + "\". "
+        message += "When generating code for the NEST compartmental platform, such variable must be declared in the state block.\n"
         message += "This variable represents the dynamically calculated value of membrane potential "
         message += "and should be utilized in your equations for voltage activated ion channels."
         return MessageCode.CM_NO_V_COMP, message
 
     @classmethod
     def get_syns_bad_buffer_count(cls, buffers: set, synapse_name: str) -> Tuple[MessageCode, str]:
-        message = "Synapse `\'%s\' uses the following input buffers: %s" % (
+        message = "Synapse `\"%s\" uses the following input buffers: %s" % (
             synapse_name, buffers)
-        message += " However exaxtly one spike input buffer per synapse is allowed."
+        message += " However exactly one spike input buffer aside the self_spikes buffer is allowed per synapse."
         return MessageCode.SYNS_BAD_BUFFER_COUNT, message
 
     @classmethod
@@ -1038,43 +1040,80 @@ class Messages:
 
     @classmethod
     def get_target_path_info(cls, target_dir: str) -> Tuple[MessageCode, str]:
-        message = "Target platform code will be generated in directory: '" + target_dir + "'"
+        message = "Target platform code will be generated in directory: \"" + target_dir + "\""
         return MessageCode.TARGET_PATH_INFO, message
 
     @classmethod
     def get_install_path_info(cls, install_path: str) -> Tuple[MessageCode, str]:
-        message = "Target platform code will be installed in directory: '" + install_path + "'"
+        message = "Target platform code will be installed in directory: \"" + install_path + "\""
         return MessageCode.INSTALL_PATH_INFO, message
 
     @classmethod
     def get_creating_target_path(cls, target_path: str) -> Tuple[MessageCode, str]:
-        message = "Creating target directory: '" + target_path + "'"
+        message = "Creating target directory: \"" + target_path + "\""
         return MessageCode.CREATING_TARGET_PATH, message
 
     @classmethod
     def get_creating_install_path(cls, install_path: str) -> Tuple[MessageCode, str]:
-        message = "Creating installation directory: '" + install_path + "'"
+        message = "Creating installation directory: \"" + install_path + "\""
         return MessageCode.CREATING_INSTALL_PATH, message
 
     @classmethod
     def get_integrate_odes_wrong_arg(cls, arg: str) -> Tuple[MessageCode, str]:
-        message = "Parameter provided to integrate_odes() function is not a state variable: '" + arg + "'"
+        message = "Parameter provided to integrate_odes() function is not a state variable: \"" + arg + "\""
         return MessageCode.INTEGRATE_ODES_WRONG_ARG, message
 
     @classmethod
     def get_integrate_odes_arg_higher_order(cls, arg: str) -> Tuple[MessageCode, str]:
-        message = "Parameter provided to integrate_odes() function is a state variable of higher order: '" + arg + "'"
+        message = "Parameter provided to integrate_odes() function is a state variable of higher order: \"" + arg + "\""
         return MessageCode.INTEGRATE_ODES_ARG_HIGHER_ORDER, message
 
     @classmethod
-    def get_mechs_dictionary_info(cls, chan_info, syns_info, conc_info, con_in_info) -> Tuple[MessageCode, str]:
+    def get_integrate_odes_ignored_in_compartmental(cls) -> Tuple[MessageCode, str]:
+        message = "integrate_odes() has no effect for the NEST compartmental target; " \
+                  "ODEs are integrated implicitly. The call is accepted for model " \
+                  "compatibility and will be ignored."
+        return MessageCode.CM_INTEGRATE_ODES_IGNORED, message
+
+    @classmethod
+    def get_cm_fastexp_accuracy_warning(cls) -> Tuple[MessageCode, str]:
+        message = "The NEST compartmental fast exponential option uses a bounded exponential approximation. " \
+                  "Spike shape is not necessarily preserved; see " \
+                  "tests/nest_compartmental_tests/test__fastexp_accuracy.py \n" \
+                  "For spike-time accuracy, benchmark your own model " \
+                  "against a standard-exponential reference; see " \
+                  "tests/nest_compartmental_tests/test__fastexp_spike_timing_sweep.py for an example."
+        return MessageCode.CM_FASTEXP_ACCURACY_WARNING, message
+
+    @classmethod
+    def get_mechs_dictionary_info(cls, chan_info, recs_info, conc_info, con_in_info, syns_info, global_info) -> Tuple[MessageCode, str]:
         message = ""
         message += "chan_info:\n" + chan_info + "\n"
-        message += "syns_info:\n" + syns_info + "\n"
+        message += "recs_info:\n" + recs_info + "\n"
         message += "conc_info:\n" + conc_info + "\n"
         message += "con_in_info:\n" + con_in_info + "\n"
+        message += "syns_info:\n" + syns_info + "\n"
+        message += "global_info:\n" + global_info + "\n"
 
         return MessageCode.MECHS_DICTIONARY_INFO, message
+
+    @classmethod
+    def cm_shared_variables_not_allowed(cls, varname: str, mech_names: list):
+        message = "Multiple mechanisms ("
+        it = iter(mech_names)
+        for mech_name in mech_names:
+            message += mech_name
+            if mech_name == next(it, None):
+                message += ", "
+        message += ") are referencing the same variable: '" + varname + "'"
+
+        return MessageCode.CM_VAR_MULTIUSE, message
+
+    @classmethod
+    def cm_non_self_spike_convolution_in_mech(cls, mech_name: str, mech_type: str):
+        message = ("Only convolutions with buffer self_spikes are allowed in mechanisms of type '" + mech_type + "' but are contained in '" + mech_name + "'.")
+
+        return MessageCode.CM_INVALID_CONVOLUTION_BUFFER, message
 
     @classmethod
     def get_fixed_timestep_func_used(cls) -> Tuple[MessageCode, str]:
@@ -1088,7 +1127,7 @@ class Messages:
         :param function_name: the offending function
         :return: the error message
         """
-        message = "Function " + function_name + " with the return-type 'void' cannot be used in expressions."
+        message = "Function " + function_name + " with the return-type \"void\" cannot be used in expressions."
         return MessageCode.VOID_FUNCTION_ON_RHS, message
 
     @classmethod
@@ -1150,8 +1189,18 @@ class Messages:
 
     @classmethod
     def get_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
-        message = "The function '" + name + "' can only be used in the update, onReceive, or onCondition blocks."
+        message = "The function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks, or as part of initialisation expressions of state, parameters or internals."
         return MessageCode.RANDOM_FUNCTIONS_LEGALLY_USED, message
+
+    @classmethod
+    def get_nest_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
+        message = "When generating code for NEST Simulator, the function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
+        return MessageCode.NEST_RANDOM_FUNCTIONS_LEGALLY_USED, message
+
+    @classmethod
+    def get_nest_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
+        message = "When generating code for NEST Simulator, the function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
+        return MessageCode.NEST_RANDOM_FUNCTIONS_LEGALLY_USED, message
 
     @classmethod
     def get_continuous_output_port_cannot_have_attributes(cls) -> Tuple[MessageCode, str]:
@@ -1159,25 +1208,59 @@ class Messages:
         return MessageCode.CONTINUOUS_OUTPUT_PORT_MAY_NOT_HAVE_ATTRIBUTES, message
 
     @classmethod
-    def get_delay_variable_not_specified(cls) -> Tuple[MessageCode, str]:
-        message = "Delay variable is not specified for synapse model. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
-
-        return MessageCode.DELAY_VARIABLE_NOT_SPECIFIED, message
-
-    @classmethod
     def get_weight_variable_not_specified(cls) -> Tuple[MessageCode, str]:
-        message = "Weight variable is not specified for synapse model. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
+        message = "Weight variable is not specified for synapse model. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delays"
 
         return MessageCode.WEIGHT_VARIABLE_NOT_SPECIFIED, message
 
     @classmethod
     def get_delay_variable_not_found(cls, variable_name: str) -> Tuple[MessageCode, str]:
-        message = "Delay variable '" + variable_name + "' not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
+        message = "Delay variable \"" + variable_name + "\" not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
 
         return MessageCode.DELAY_VARIABLE_NOT_FOUND, message
 
     @classmethod
     def get_weight_variable_not_found(cls, variable_name: str) -> Tuple[MessageCode, str]:
-        message = "Weight variable '" + variable_name + "' not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
+        message = "Weight variable \"" + variable_name + "\" not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
 
         return MessageCode.WEIGHT_VARIABLE_NOT_FOUND, message
+
+    @classmethod
+    def get_not_allowed_to_assign_to_a_unit_type(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Not allowed to assign to unit type '" + variable_name + "'!"
+
+        return MessageCode.NOT_ALLOWED_TO_ASSIGN_TO_A_UNIT_TYPE, message
+
+    @classmethod
+    def get_unknown_neuron_synapse_pair_model(cls, model_type: str, model_name: str) -> Tuple[MessageCode, str]:
+        message = "Unknown " + model_type + " model \"" + model_name + "\" in neuron_synapse_pairs."
+
+        return MessageCode.UNKNOWN_NEURON_SYNAPSE_PAIR_MODEL, message
+
+    @classmethod
+    def get_cm_unresolved_function_dependency(cls, function_name: str, context: str) -> Tuple[MessageCode, str]:
+        message = "Could not resolve function dependency \"" + function_name + "\" while collecting " + context + "."
+
+        return MessageCode.CM_UNRESOLVED_FUNCTION_DEPENDENCY, message
+
+    @classmethod
+    def get_cm_unresolved_variable_dependency(cls, variable_name: str, context: str) -> Tuple[MessageCode, str]:
+        message = "Could not resolve variable dependency \"" + variable_name + "\" while collecting " + context + "."
+
+        return MessageCode.CM_UNRESOLVED_VARIABLE_DEPENDENCY, message
+
+    @classmethod
+    def get_no_solitary_physical_units_allowed(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "No free-standing physical units allowed (" + variable_name + ")"
+
+        return MessageCode.NO_SOLITARY_PHYSICAL_UNITS, message
+
+    @classmethod
+    def get_spike_input_port_appears_outside_equation_rhs_and_event_handler(cls, name):
+        message = "Spiking input port names (in this case '" + name + "') can only be used in the right-hand side of equations or in the ``get_weight()`` function inside an onReceive block!"
+        return MessageCode.SPIKING_INPUT_PORT_NAME_ILLEGALLY_USED, message
+
+    @classmethod
+    def get_vector_input_ports_should_be_of_constant_size(cls):
+        message = "Vector input ports should be of constant size (this is a limitation of NEST Simulator)"
+        return MessageCode.VECTOR_INPUT_PORTS_SHOULD_BE_OF_CONSTANT_SIZE, message

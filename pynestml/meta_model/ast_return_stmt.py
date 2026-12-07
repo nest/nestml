@@ -31,7 +31,7 @@ class ASTReturnStmt(ASTNode):
         @attribute minus An optional sing
         @attribute definingVariable Name of the variable
         Grammar:
-            returnStmt : 'return' expr?;
+            returnStmt : "return" expr?;
     Attributes:
           expression (ASTSimpleExpression or ASTExpression): An rhs representing the returned value.
     """
@@ -101,5 +101,8 @@ class ASTReturnStmt(ASTNode):
         """
         if not isinstance(other, ASTReturnStmt):
             return False
+
+        if self.get_expression() is None and other.get_expression() is None:
+            return True
 
         return self.get_expression().equals(other.get_expression())

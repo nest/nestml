@@ -19,11 +19,12 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
-import numpy as np
 import os
 
+# try to import matplotlib; set the result in the flag TEST_PLOTS
 try:
-    import matplotlib
+    import matplotlib as mpl
+    mpl.use("agg")
     import matplotlib.pyplot as plt
     TEST_PLOTS = True
 except BaseException:
@@ -87,10 +88,10 @@ class TestTraubCondMultiSyn:
                                            "interval": dt})
 
         receptor_types = nest.GetStatus(neuron2, "receptor_types")[0]
-        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["AMPA"]})
-        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["NMDA"]})
-        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["GABA_A"]})
-        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["GABA_B"]})
+        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["AMPA_SPIKES"]})
+        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["NMDA_SPIKES"]})
+        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["GABA_A_SPIKES"]})
+        nest.Connect(neuron1, neuron2, syn_spec={"receptor_type": receptor_types["GABA_B_SPIKES"]})
 
         if NESTTools.detect_nest_version().startswith("v2"):
             nest.Connect([multimeter[0]], neuron1, "one_to_one")
@@ -103,7 +104,7 @@ class TestTraubCondMultiSyn:
         nest.Connect(neuron1, spike_recorder)
         nest.Simulate(t_simulation)
 
-        dmm = nest.GetStatus(multimeter)[1]
+        dmm = nest.GetStatus(multimeter[1])[0]
         Voltages = dmm["events"]["V_m"]
         tv = dmm["events"]["times"]
 

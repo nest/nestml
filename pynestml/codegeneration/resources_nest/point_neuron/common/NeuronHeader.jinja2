@@ -24,6 +24,7 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 {%- import 'directives_cpp/FunctionDeclaration.jinja2' as function_declaration with context %}
 {%- import 'directives_cpp/OutputEvent.jinja2' as output_event with context %}
 {%- import 'directives_cpp/WriteInDictionary.jinja2' as write_in_dictionary with context %}
+{%- import 'directives_cpp/ReadFromDictionary.jinja2' as read_from_dictionary with context %}
 /**
  *  {{neuronName}}.h
  *
@@ -55,17 +56,18 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
 // C++ includes:
 #include <cmath>
+#include <numeric>
 
 #include "config.h"
 {%- if norm_rng %}
 
 // Includes for random number generator
-{%- if nest_version.startswith("v2") %}
+{%- if nest_version.startswith("main") or nest_version_dict and nest_version_dict["major"] >= 3 %}
+#include <random>
+{%- else %}
 #include "normal_randomdev.h"
 #include "poisson_randomdev.h"
 #include "uniform_randomdev.h"
-{%- else %}
-#include <random>
 {%- endif %}
 {%- endif %}
 {%- if uses_numeric_solver %}
@@ -85,38 +87,57 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 // Includes from nestkernel:
 #include "{{neuron_parent_class_include}}"
 #include "connection.h"
-{%- if not nest_version.startswith("v2") %}
+{%- if nest_version.startswith("main") or nest_version_dict and nest_version_dict["major"] >= 3 %}
 #include "dict_util.h"
 {%- endif %}
 #include "event.h"
 #include "nest_types.h"
 #include "ring_buffer.h"
+#include "vector_ring_buffer.h"
 #include "universal_data_logger.h"
 
+{%- if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3)))  %}
 // Includes from sli:
 #include "dictdatum.h"
+{%- endif %}
 
 // uncomment the next line to enable printing of detailed debug information
 // #define DEBUG
+{%- if (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3))) %}
+typedef Dictionary DictionaryDatum;
+{%- endif %}
 
 namespace nest
 {
 namespace {{names_namespace}}
 {
+{%- if (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3)))  %}
+    typedef std::string Name;
+{%- endif  %}
+
 {%- if neuron.get_state_symbols()|length > 0 %}
-{%- for sym in neuron.get_state_symbols() %}
+    // state variables
+{%-     for sym in neuron.get_state_symbols() %}
     const Name _{{sym.get_symbol_name()}}( "{{sym.get_symbol_name()}}" );
-{%- endfor %}
+{%-     endfor %}
 {%- endif %}
 {%- if recordable_inline_expressions|length > 0 %}
-{%- for sym in recordable_inline_expressions %}
+    // inline expressions
+{%-     for sym in recordable_inline_expressions %}
     const Name _{{sym.get_symbol_name()}}( "{{sym.get_symbol_name()}}" );
-{%- endfor %}
+{%-     endfor %}
 {%- endif %}
 {%- if neuron.get_parameter_symbols()|length > 0 %}
-{%- for sym in neuron.get_parameter_symbols() %}
+    // parameters
+{%-     for sym in neuron.get_parameter_symbols() %}
     const Name _{{sym.get_symbol_name()}}( "{{sym.get_symbol_name()}}" );
-{%- endfor %}
+{%-     endfor %}
+{%- endif %}
+{%- if neuron.get_internal_symbols()|length > 0 %}
+    // internals
+{%-     for sym in neuron.get_internal_symbols() %}
+    const Name _{{sym.get_symbol_name()}}( "{{sym.get_symbol_name()}}" );
+{%-     endfor %}
 {%- endif %}
 
     const Name gsl_abs_error_tol("gsl_abs_error_tol");
@@ -143,58 +164,94 @@ namespace {{names_namespace}}
 extern "C" inline int {{neuronName}}_dynamics{% if s | length > 0 %}_{{ s }}{% endif %}( double, const double ode_state[], double f[], void* pnode );
 {%-     endfor %}
 
-{%-     if paired_synapse is defined and (purely_numeric_state_variables_moved + analytic_state_variables_moved) | length > 0 %}
+{%-     if paired_synapses is defined %}
+{%-         for paired_synapse, paired_synapse_original_model in zip(paired_synapses, paired_synapse_original_models) %}
+{%-             if (purely_numeric_state_variables_moved + analytic_state_variables_moved) | length > 0 %}
 {#  for neuron-synapse co-generation: separate integrator for the emulated/dummy integrate_odes() below in NeuronClass.jinja2 #}
-{%-         set args = utils.resolve_variables_to_expressions(astnode, purely_numeric_state_variables_moved + analytic_state_variables_moved) %}
-{%-         set ast = ASTNodeFactory.create_ast_function_call("integrate_odes", args) %}
-{%-         set s = utils.integrate_odes_args_str_from_function_call(ast) %}
+{%-                 set args = utils.resolve_variables_to_expressions(astnode, purely_numeric_state_variables_moved + analytic_state_variables_moved) %}
+{%-                 set ast = ASTNodeFactory.create_ast_function_call("integrate_odes", args) %}
+{%-                 set s = utils.integrate_odes_args_str_from_function_call(ast) %}
 extern "C" inline int {{neuronName}}_dynamics{% if s | length > 0 %}_{{ s }}{% endif %}( double, const double ode_state[], double f[], void* pnode );
+{%-             endif %}
+{%-         endfor %}
 {%-     endif %}
 
 {%- endif %}
 
 #include "nest_time.h"
 
+{%- if nest_version.startswith("main") or nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] > 4) or  nest_version_dict["major"] > 3) %}
 
-{%- if not (nest_version.startswith("v2") or nest_version.startswith("v3.0") or nest_version.startswith("v3.1") or nest_version.startswith("v3.2") or nest_version.startswith("v3.3") or nest_version.startswith("v3.4")) %}
-  typedef size_t nest_port_t;
-  typedef size_t nest_rport_t;
+typedef size_t nest_port_t;
+typedef size_t nest_rport_t;
 {%- else %}
-  typedef nest::port nest_port_t;
-  typedef nest::rport nest_rport_t;
+
+typedef nest::port nest_port_t;
+typedef nest::rport nest_rport_t;
 {%- endif %}
 
 
-{%- if paired_synapse is defined %}
+{%- if has_state_vectors %}
+
+namespace nest
+{
+/**
+ * Class that reads out state vector elements, used by DynamicUniversalDataLogger
+ * Note that the use of vectors in a model changes the UniversalDataLogger into a DynamicUniversalDataLogger.
+**/
+template < typename HostNode >
+class DataAccessFunctorForInlineExpressions_{{ neuronName }} : public DataAccessFunctor< HostNode >
+{
+  std::function< void(HostNode&) > fp_;    // function pointer to the getter for the inline expression
+
+public:
+  DataAccessFunctorForInlineExpressions_{{ neuronName }}( HostNode& n, std::function< void(HostNode&) > fp )
+    : DataAccessFunctor<HostNode>( n, 0 )
+    , fp_( std::move(fp) ) {};
+
+  double
+  operator()() const
+  {
+    return fp_();
+  };
+};
+}
+{%- endif %}
+
+{%- if paired_synapses is defined %}
 
 /**
- * entry in the spiking history
+ * Entry in the spiking history, storing the time of the last spike time and the state of the variables transferred from synapse models to neuron model at that time.
+ *
+ * From the perspective of the synapse(s) which will read from this buffer later, this is the _post_-synaptic neuron.
 **/
 class histentry__{{ neuronName }}
 {
 public:
   histentry__{{ neuronName }}( double t
       , size_t access_counter
-{%- for var in purely_numeric_state_variables_moved|sort %}
+
+{%-     for var in purely_numeric_state_variables_moved|sort %}
       , double {{ var }}
-{%- endfor %}
-{%- for var in analytic_state_variables_moved|sort %}
-      , double {{ var }}
-{%- endfor %}
-{%- if state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
-{%-     for state_var in state_vars_that_need_continuous_buffering | sort %}
-      , double {{ state_var }}
 {%-     endfor %}
-{%- endif %}
+
+{%-     for var in analytic_state_variables_moved|sort %}
+      , double {{ var }}
+{%-     endfor %}
+{%-     if neuron_state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
+{%-         for var_name in neuron_state_vars_that_need_continuous_buffering | sort %}
+      , double {{ var_name }}
+{%-         endfor %}
+{%-     endif %}
   )
   : t_( t )
   , access_counter_( access_counter )
-{%- for var in (purely_numeric_state_variables_moved + analytic_state_variables_moved) | sort %}
+{%-     for var in (purely_numeric_state_variables_moved + analytic_state_variables_moved) | sort %}
   , {{ var }}_( {{ var }} )
-{%- endfor %}
-{%- if state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
-{%-     for state_var in state_vars_that_need_continuous_buffering | sort %}
-  , {{ state_var }}_( {{ state_var }} )
+{%-     endfor %}
+{%- if neuron_state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
+{%-     for var_name in neuron_state_vars_that_need_continuous_buffering | sort %}
+  , {{ var_name }}_( {{ var_name }} )
 {%-     endfor %}
 {%- endif %}
   {
@@ -203,42 +260,56 @@ public:
   double t_;              //!< point in time when spike occurred (in ms)
   size_t access_counter_; //!< access counter to enable removal of the entry, once all neurons read it
 
-{%- for var in (purely_numeric_state_variables_moved + analytic_state_variables_moved) | sort %}
+{%-     for var in (purely_numeric_state_variables_moved + analytic_state_variables_moved) | sort %}
   double {{ var }}_;
-
-{%-     set inline = utils.get_inline_expression_by_constructed_rhs_name(paired_synapse_original_model, var) %}
-{%-     if inline and utils.inline_aliases_convolution(inline) %}
+{%-         for paired_synapse, paired_synapse_original_model in zip(paired_synapses, paired_synapse_original_models) %}
+{%-             set is_inline_getter = false %}
+{%-             set inline = utils.get_inline_expression_by_name(paired_synapse_original_model, var) %}
+{%-             if inline %}
   double get_{{ inline.get_variable_name() + "__for_" + paired_synapse_original_model.get_name() }}() const     // getter for an inline expression
-{%-     else %}
-  double get_{{ var }}() const
-{%-     endif %}
   {
     return {{ var }}_;
   }
+{%-                 set is_inline_getter = true %}
+{%-             endif %}
+{%-         endfor %}
 
-{%- endfor %}
-
-{%- if state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
-{%-     for state_var in state_vars_that_need_continuous_buffering %}
-  double {{ state_var }}_;
+{%-         if not is_inline_getter %}
+  double get_{{ var }}() const
+  {
+    return {{ var }}_;
+  }
+{%-         endif %}
+{%-     endfor %}
+{%- if neuron_state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "post_spike_based" %}
+{%-     for var_name in neuron_state_vars_that_need_continuous_buffering %}
+  double {{ var_name }}_;
 {%-     endfor %}
 {%- endif %}
 };
-{%- if state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "continuous_time_buffer" %}
 
+
+{%- if neuron_state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "continuous_time_buffer" %}
+
+/**
+ * Entry in the spiking history for continuous variable buffering, storing the time at which values were recorded, and the state of the variables needed by the synapse model(s) at that time.
+ *
+ * From the perspective of the synapse(s) which will read from this buffer later, this is the _post_-synaptic neuron.
+**/
 class continuous_variable_histentry_{{ neuronName }}
 {
 public:
+  continuous_variable_histentry_{{ neuronName }}();
   continuous_variable_histentry_{{ neuronName }}( double t,
-{%-     for state_var in state_vars_that_need_continuous_buffering %}
-      double {{ state_var }}{% if not loop.last %}, {% endif %}
+{%-     for var_name in neuron_state_vars_that_need_continuous_buffering %}
+      double {{ var_name }}{% if not loop.last %}, {% endif %}
 {%-     endfor %} );
 
   double t_;              //!< point in time for history entry
   size_t access_counter_;
 
-{%-     for state_var in state_vars_that_need_continuous_buffering %}
-  double {{ state_var }};
+{%-     for var_name in neuron_state_vars_that_need_continuous_buffering %}
+  double {{ var_name }};
 {%-     endfor %}
 };
 {%- endif %}
@@ -249,22 +320,22 @@ public:
 
   Description:
 {% filter indent(2) %}
-  {{neuron.print_comment()}}
+  {{ neuron.print_comment() }}
 {%- endfilter %}
 
   Parameters:
   The following parameters can be set in the status dictionary.
 {% for parameter in neuron.get_parameter_symbols() -%}
-{% if parameter.has_comment() -%}
+{%     if parameter.has_comment() -%}
     {{parameter.get_symbol_name()}} [{{parameter.get_type_symbol().print_symbol()}}] {{parameter.print_comment()}}
-{% endif -%}
+{%     endif -%}
 {% endfor %}
 
   Dynamic state variables:
 {% for state in neuron.get_state_symbols() -%}
-{% if state.has_comment() -%}
+{%     if state.has_comment() -%}
     {{state.get_symbol_name()}} [{{state.get_type_symbol().print_symbol()}}] {{state.print_comment()}}
-{% endif -%}
+{%     endif -%}
 {% endfor %}
 
   Sends: {{ output_event.OutputEvent() }}
@@ -273,8 +344,7 @@ public:
 */
 
 // Register the neuron model
-{%- if not (nest_version.startswith("v2") or nest_version.startswith("v3.0") or nest_version.startswith("v3.1") or nest_version.startswith("v3.2")
-        or nest_version.startswith("v3.3") or nest_version.startswith("v3.4") or nest_version.startswith("v3.5") or nest_version.startswith("v3.6")) %}
+{%- if nest_version.startswith("main") or nest_version_dict and ((nest_version_dict["major"] >= 3 and nest_version_dict["minor"] > 6) or nest_version_dict["major"] > 3) %}
 void register_{{ neuronName }}( const std::string& name );
 {%- endif %}
 
@@ -332,6 +402,9 @@ public:
 {% if has_spike_input %}
   void handle(nest::SpikeEvent &) override;        //! accept spikes
 {%- endif %}
+{%- if has_spike_input and neuron_supports_axonal_delay_corrections %}
+  void handle(nest::WeightCorrectionEvent &) override;        //! accept retrospective corrections of the weight of spikes that were already received (for synapses with predominantly axonal delays)
+{%- endif %}
 
 {%- if has_continuous_input %}
   void handle(nest::CurrentEvent &) override;      //! accept input current
@@ -341,6 +414,18 @@ public:
 
 {%- if has_spike_input %}
   nest_port_t handles_test_event(nest::SpikeEvent&, nest_port_t) override;
+{%- endif %}
+{%- if has_spike_input and neuron_supports_axonal_delay_corrections %}
+  nest_port_t handles_test_event(nest::WeightCorrectionEvent&, nest_port_t) override;
+
+  /**
+   * This neuron can be the target of synapses with predominantly axonal delays, i.e. with an axonal delay of at least the dendritic delay, as it can trigger and handle retrospective weight corrections.
+  **/
+  bool
+  supports_axonal_delay_corrections() const override
+  {
+    return true;
+  }
 {%- endif %}
 
 {%- if has_continuous_input %}
@@ -364,18 +449,21 @@ public:
   void get_status(DictionaryDatum&) const override;
   void set_status(const DictionaryDatum&) override;
 
-{% if paired_synapse is defined %}
+{% if paired_synapses is defined %}
   // support for spike archiving
 
   /**
    * Return the spike times (in steps) of spikes which occurred in the range (t1,t2].
    *
    * Two underscores in the name to differentiate it from nest::Node::get_history().
+   *
+   * If ``increment_access_counter`` is true, the returned entries are marked as having been read by one more synapse.
    */
   void get_history__( double t1,
     double t2,
     std::deque< histentry__{{neuronName}} >::iterator* start,
-    std::deque< histentry__{{neuronName}} >::iterator* finish );
+    std::deque< histentry__{{neuronName}} >::iterator* finish,
+    const bool increment_access_counter = true );
 
   /**
    * Register a new incoming STDP connection.
@@ -383,27 +471,35 @@ public:
    * t_first_read: The newly registered synapse will read the history entries
    * with t > t_first_read.
    */
+{%- if nest_has_axonal_delays %}
+  void register_stdp_connection( double t_first_read, double dendritic_delay, double axonal_delay ) override;
+{%- else %}
   void register_stdp_connection( double t_first_read, double delay );
+{%- endif %}
 
-{%- if state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "continuous_time_buffer" %}
+{%- if neuron_state_vars_that_need_continuous_buffering | length > 0 and continuous_state_buffering_method == "continuous_time_buffer" %}
 
   /**
-   * write_continuous_variable_history
+   * Write continuous variable history
   **/
   void write_continuous_variable_history(nest::Time const &t,
-{%-     for state_var in state_vars_that_need_continuous_buffering %}
-      const double {{ state_var }}{% if not loop.last %}, {% endif %}
+{%-     for var_name in neuron_state_vars_that_need_continuous_buffering %}
+      const double {{ var_name }}{% if not loop.last %}, {% endif %}
 {%-     endfor %});
 
+  /**
+   * Get continuous variable history in a given interval
+  **/
   void get_continuous_variable_history( double t1,
     double t2,
     std::deque< continuous_variable_histentry_{{ neuronName }} >::iterator* start,
     std::deque< continuous_variable_histentry_{{ neuronName }} >::iterator* finish );
 
   std::deque< continuous_variable_histentry_{{ neuronName }} > continuous_variable_history_;
+{%-     endif %}
 {%- endif %}
-{%- endif %}
-{%- if neuron.get_state_symbols()|length > 0 %}
+
+{%- if neuron.get_state_symbols() | length > 0 %}
   // -------------------------------------------------------------------------
   //   Getters/setters for state block
   // -------------------------------------------------------------------------
@@ -449,24 +545,24 @@ public:
 {%-     endfilter %}
 {%- endif %}
 
-{%- if paired_synapse is defined %}
-
+{%- if paired_synapses is defined %}
+{%-    for paired_synapse, paired_synapse_original_model in zip(paired_synapses, paired_synapse_original_models) %}
   // -------------------------------------------------------------------------
-  //   Getters/setters for variables transferred from synapse
+  //   Getters/setters for variables transferred from synapse {{ paired_synapse.name }}
   // -------------------------------------------------------------------------
 
-{%-     for var in transferred_variables %}
-  double get_{{ var }}( double t, const bool before_increment = true );
-{%-     endfor %}
+{%-         for var_name in transferred_variables[paired_synapse_original_model.name] %}
+  double get_{{ var_name }}( double t, const bool before_increment = true );
+{%-         endfor %}
+{%      endfor %}
 
-{%-     if state_vars_that_need_continuous_buffering | length > 0 %}
-
+{%-     if neuron_state_vars_that_need_continuous_buffering | length > 0 %}
   // -------------------------------------------------------------------------
   //   Getters/setters for variables that need continuous time buffering
   // -------------------------------------------------------------------------
 
-{%-         for var in state_vars_that_need_continuous_buffering %}
-  double get_{{ var }}( double t, const bool before_increment = true );
+{%-         for var_name in neuron_state_vars_that_need_continuous_buffering | sort %}
+  double get_{{ var_name }}( double t, const bool before_increment = true );
 {%-         endfor %}
 {%-     endif %}
 {%- endif %}
@@ -475,22 +571,20 @@ public:
   //   Methods corresponding to event handlers
   // -------------------------------------------------------------------------
 
-{%  filter indent(2, True) -%}
-{%-     for blk in neuron.get_on_receive_blocks() %}
-    void on_receive_block_{{ blk.get_port_name() }}(nest::Time const &origin, const long lag);
-{%-     endfor %}
-{%- endfilter %}
+{%- for blk in neuron.get_on_receive_blocks() %}
+    void on_receive_block_{{ utils.port_name_printer(blk.get_input_port_variable()) }}(nest::Time const &origin, const long lag, const size_t n_spikes_received);
+{%- endfor %}
 
   // -------------------------------------------------------------------------
   //   Initialization functions
   // -------------------------------------------------------------------------
 
-{%- if not nest_version.startswith("v2") %}
+{%- if nest_version.startswith("main") or nest_version_dict and nest_version_dict["major"] >= 3 %}
   void calibrate_time( const nest::TimeConverter& tc ) override;
 {%- endif %}
 
 protected:
-{%- if paired_synapse is defined %}
+{%- if paired_synapses is defined %}
   // support for spike archiving
 
   /**
@@ -513,7 +607,7 @@ private:
   void recompute_internal_variables(bool exclude_timestep=false);
 
 
-{%- if paired_synapse is defined %}
+{%- if paired_synapses is defined %}
   // support for spike archiving
 
   // number of incoming connections from stdp connectors.
@@ -526,76 +620,52 @@ private:
   double last_spike_;
 
   // spiking history needed by stdp synapses
-  std::deque< histentry__{{neuronName}} > history_;
+  std::deque< histentry__{{ neuronName }} > history_;
 
   // cache for initial values
-{%- for var in transferred_variables + state_vars_that_need_continuous_buffering %}
-  double {{var}}__iv;
+{%- for paired_synapse, paired_synapse_original_model in zip(paired_synapses, paired_synapse_original_models) %}
+{%-     for var_name in transferred_variables[paired_synapse_original_model.name] %}
+  double {{ var_name }}__iv;
+{%-     endfor %}
 {%- endfor %}
 
+{%- for var_name in neuron_state_vars_that_need_continuous_buffering %}
+  double {{ var_name }}__iv;
+{%- endfor %}
 
 {%- endif %}
 
 private:
-{% if has_multiple_synapses -%}
   /**
    * Synapse types to connect to
    * @note Excluded lower and upper bounds are defined as MIN_, MAX_.
    *       Excluding port 0 avoids accidental connections.
   **/
-  static const nest_port_t MIN_SPIKE_RECEPTOR = 1;
-{%-   set ns = namespace(count=1) %}
-{%- else %}
-  static const nest_port_t MIN_SPIKE_RECEPTOR = 0;
-{%-   set ns = namespace(count=0) %}
-{%- endif %}
-  static const nest_port_t PORT_NOT_AVAILABLE = -1;
-
-  enum SynapseTypes
-  {
-{%- for port in neuron.get_spike_input_ports() %}
-{%-   if port.has_vector_parameter() -%}
-{%      set size = utils.get_numeric_vector_size(port) | int %}
-{%-     for i in range(size) %}
-    {{port.get_symbol_name().upper()}}_{{i}} = {{ns.count}},
-{%-       set ns.count = ns.count + 1 -%}
-{%-     endfor %}
-{%-   else %}
-    {{port.get_symbol_name().upper()}} = {{ns.count}},
-{%-     set ns.count = ns.count + 1 -%}
-{%-   endif -%}
-{%- endfor %}
-    MAX_SPIKE_RECEPTOR = {{ns.count}}
-  };
+  static const nest_port_t MAX_SPIKE_RECEPTOR = {{ utils.nestml_spiking_input_port_to_nest_rport_dict(astnode) | length }};
 
   enum ContinuousInput
   {
-{%-       set ns.count = 0 -%}
+{%- set ns = namespace(count=0) %}
+{%- set ns.count = 0 -%}
 {%- for port in neuron.get_continuous_input_ports() %}
 {%-   if port.has_vector_parameter() -%}
 {%      set size = utils.get_numeric_vector_size(port) | int %}
 {%-     for i in range(size) %}
-    {{port.get_symbol_name().upper()}}_{{i}} = {{ns.count}},
+    {{port.get_symbol_name().upper()}}_{{ i }} = {{ ns.count }},
 {%-       set ns.count = ns.count + 1 -%}
 {%-     endfor %}
 {%-   else %}
-    {{port.get_symbol_name().upper()}} = {{ns.count}},
+    {{ port.get_symbol_name().upper() }} = {{ns.count}},
 {%-     set ns.count = ns.count + 1 -%}
 {%-   endif -%}
 {%- endfor %}
     NUM_CONTINUOUS_INPUT_PORTS = {{ ns.count }}
   };
 
-  static const size_t NUM_SPIKE_RECEPTORS = MAX_SPIKE_RECEPTOR - MIN_SPIKE_RECEPTOR;
-
-{% if neuron.get_spike_input_ports()|length > 1 or neuron.is_multisynapse_spikes() -%}
-  static std::vector< std::tuple< int, int > > rport_to_nestml_buffer_idx;
-{%- endif %}
-
   /**
    * Reset state of neuron.
   **/
-{%- if nest_version.startswith("v2") %}
+{%- if nest_version_dict and nest_version_dict["major"] == 2 %}
   void init_state_(const Node& proto) override;
 {%- endif %}
 
@@ -609,10 +679,10 @@ private:
   /**
    * Initialize auxiliary quantities, leave parameters and state untouched.
   **/
-{%- if nest_version.startswith("v2") or nest_version.startswith("v3.0") or nest_version.startswith("v3.1") or nest_version.startswith("v3.2") or nest_version.startswith("v3.3") %}
-  void calibrate() override;
-{%- else %}
+{%- if nest_version.startswith("main") or nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] > 3) or nest_version_dict["major"] > 3) %}
   void pre_run_hook() override;
+{%- else %}
+  void calibrate() override;
 {%- endif %}
 
   /**
@@ -732,24 +802,16 @@ private:
 {%-   endfor %}
 
 {%-   if has_state_vectors %}
-{%-     include "directives_cpp/VectorVariablesEnum.jinja2" %}
+{%-     include "directives_cpp/StateVariablesEnum.jinja2" %}
 {%-   endif %}
     //! Symbolic indices to the elements of the state vector y
     enum StateVecElems
     {
 {#- N.B. numeric solver contains all state variables, including those that will be solved by analytic solver #}
 {%-   if uses_numeric_solver %}
-{%-     for variable_name in numeric_state_variables %}
+{%-       for variable_name in numeric_state_variables %}
       {{variable_name}},
-{%-     endfor %}
-      // moved state variables from synapse (numeric)
-{%-     for variable_name in purely_numeric_state_variables_moved|sort %}
-      {{variable_name}},
-{%-     endfor %}
-      // moved state variables from synapse (analytic)
-{%-     for variable_name in analytic_state_variables_moved|sort %}
-      {{variable_name}},
-{%-     endfor %}
+{%-       endfor %}
 {%-   else %}
 {#-     analytic solver only #}
       // analytic state variables
@@ -831,15 +893,51 @@ private:
     //   Spike buffers and sums of incoming spikes/currents per timestep
     // -----------------------------------------------------------------------
 
-{%- filter indent(4, True) -%}
-{{ buffer_getter.SpikeBufferGetter(true) }}
-{%- endfilter %}
+{%- for inputPortSymbol in neuron.get_spike_input_ports() %}
+{%-     set inputPort = utils.get_input_port_by_name(astnode.get_input_blocks(), inputPortSymbol.name) %}
+
+    // input port: {{ inputPort.name }}
+{%- if inputPortSymbol.name in linear_time_invariant_spiking_input_ports %}
+{#-     linear, time-invariant input port: all spike events for a specific buffer slot can be added together into a single number #}
+
+{%-     if inputPortSymbol.has_vector_parameter() %}
+{%-         set size = utils.get_numeric_vector_size(inputPortSymbol) %}
+{%-         for i in range(size)  %}
+    nest::RingBuffer spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_;
+    double spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_grid_sum_;
+    nest::RingBuffer spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_n_spikes_received_;
+    double spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_n_spikes_received_grid_sum_;
+{%-         endfor %}
+{%-     else %}
+    nest::RingBuffer spike_input_{{ inputPort.name }}_;    // buffer for unweighted spikes
+    double spike_input_{{ inputPort.name }}_grid_sum_;    // buffer for unweighted spikes
+    nest::RingBuffer spike_input_{{ inputPort.name }}_n_spikes_received_;    // buffer for the "spike received" boolean flag
+    double spike_input_{{ inputPort.name }}_n_spikes_received_grid_sum_;    // buffer for the "spike received" boolean flag
+{%-     endif %}
+{%- else %}
+{#-     generic input port: use lists of spike events for each buffer slot #}
+
+{%-     if inputPortSymbol.has_vector_parameter() %}
+{%-         set size = utils.get_numeric_vector_size(inputPortSymbol) %}
+{%-         for i in range(size)  %}
+    nest::VectorRingBuffer spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_;
+    double spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_grid_sum_;
+    nest::RingBuffer spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_n_spikes_received_;
+    double spike_input_{{ inputPort.name }}__VEC_IDX__{{ i }}_n_spikes_received_grid_sum_;
+{%-         endfor %}
+{%-     else %}
+    nest::VectorRingBuffer spike_input_{{ inputPort.name }}_;    // buffer for unweighted spikes
+    nest::RingBuffer spike_input_{{ inputPort.name }}_n_spikes_received_;    // buffer for the "spike received" boolean flag
+    double spike_input_{{ inputPort.name }}_n_spikes_received_grid_sum_;    // buffer for the "spike received" boolean flag
+{%-     endif %}
+{%- endif %}
+{%- endfor %}
 
     // -----------------------------------------------------------------------
     //   Continuous-input buffers
     // -----------------------------------------------------------------------
 
-{% filter indent(4, True) %}
+{%  filter indent(4, True) %}
 {{ continuous_buffer_getter.ContinuousInputBufferGetter(true) }}
 {%- endfilter %}
 
@@ -895,30 +993,14 @@ public:
 {%- endfor %}
 {%- endfilter %}
 
-  // -------------------------------------------------------------------------
-  //   Setters for inline expressions (this is allowed for expressions containing a convolve() call)
-  // -------------------------------------------------------------------------
 private:
-{%  filter indent(2, True) -%}
-{%- for equations_block in neuron.get_equations_blocks() %}
-{%-     for inline_expr in equations_block.get_inline_expressions() %}
-{%-         set variable = ast_node_factory.create_ast_variable(inline_expr.get_variable_name(), differential_order=0, scope=inline_expr.scope) %}
-{%-         set variable_symbol = equations_block.get_scope().resolve_to_symbol(inline_expr.get_variable_name(), SymbolKind.VARIABLE) %}
-{%-         include "directives_cpp/MemberVariableSetter.jinja2" %}
-
-{%     endfor %}
-{%- endfor %}
-{%- endfilter %}
-
   // -------------------------------------------------------------------------
-  //   Getters/setters for input buffers
+  //   Getters/setters for continuous-time input buffers
   // -------------------------------------------------------------------------
 
-{%- filter indent(2, True) %}
-{{ buffer_getter.SpikeBufferGetter(false) }}
+{%  filter indent(2, True) %}
 {{ continuous_buffer_getter.ContinuousInputBufferGetter(false) }}
 {%- endfilter %}
-
 {%- if neuron.get_functions()|length > 0 %}
   // -------------------------------------------------------------------------
   //   Function declarations
@@ -941,7 +1023,6 @@ private:
   //   ``Device`` child class they belong to.
   // -------------------------------------------------------------------------
 
-
   Parameters_       P_;        //!< Free parameters.
   State_            S_;        //!< Dynamic state.
   DelayedVariables_ DV_;       //!< Delayed state variables.
@@ -952,6 +1033,7 @@ private:
 {%- if has_state_vectors %}
   nest::DynamicRecordablesMap<{{neuronName}}> recordablesMap_;
   nest::DataAccessFunctor< {{neuronName}} > get_data_access_functor( size_t elem );
+  nest::DataAccessFunctorForInlineExpressions_{{ neuronName }}< {{neuronName}} > get_recordable_inline_data_access_functor( std::function< void({{neuronName}}&) > fp );
   std::string get_var_name(size_t elem, std::string var_name);
   void insert_recordables(size_t first=0);
 
@@ -966,24 +1048,26 @@ private:
   friend int {{neuronName}}_dynamics{% if s | length > 0 %}_{{ s }}{% endif %}( double, const double ode_state[], double f[], void* pnode );
 {%-     endfor %}
 
-{%-     if paired_synapse is defined %}
+{%-     if paired_synapses is defined %}
+{%-         for paired_synapse, paired_synapse_original_model in zip(paired_synapses, paired_synapse_original_models) %}
 {#  for neuron-synapse co-generation: separate integrator for the emulated/dummy integrate_odes() below in NeuronClass.jinja2 #}
-{%-         set args = utils.resolve_variables_to_expressions(astnode, purely_numeric_state_variables_moved + analytic_state_variables_moved) %}
-{%-         set ast = ASTNodeFactory.create_ast_function_call("integrate_odes", args) %}
-{%-         set s = utils.integrate_odes_args_str_from_function_call(ast) %}
+{%-             set args = utils.resolve_variables_to_expressions(astnode, purely_numeric_state_variables_moved + analytic_state_variables_moved) %}
+{%-             set ast = ASTNodeFactory.create_ast_function_call("integrate_odes", args) %}
+{%-             set s = utils.integrate_odes_args_str_from_function_call(ast) %}
   friend int {{neuronName}}_dynamics{% if s | length > 0 %}_{{ s }}{% endif %}( double, const double ode_state[], double f[], void* pnode );
+{%-         endfor %}
 {%-     endif %}
 {%- endif %}
 
 
 {%- if norm_rng %}
 
-{%- if nest_version.startswith("v2") %}
-  librandom::NormalRandomDev normal_dev_; //!< random deviate generator
-  librandom::PoissonRandomDev poisson_dev_; //!< random deviate generator
-{%- else %}
+{%- if nest_version.startswith("main") or nest_version_dict and nest_version_dict["major"] >= 3 %}
   nest::normal_distribution normal_dev_; //!< random deviate generator
   nest::poisson_distribution poisson_dev_; //!< random deviate generator
+{%- else %}
+  librandom::NormalRandomDev normal_dev_; //!< random deviate generator
+  librandom::PoissonRandomDev poisson_dev_; //!< random deviate generator
 {%- endif %}
 {%- endif %}
 {%- if has_delay_variables %}
@@ -1004,28 +1088,31 @@ private:
 inline nest_port_t {{neuronName}}::send_test_event(nest::Node& target, nest_rport_t receptor_type, nest::synindex, bool)
 {
   // You should usually not change the code in this function.
-  // It confirms that the target of connection @c c accepts @c {{ output_event.OutputEvent() }} on
-  // the given @c receptor_type.
+  // It confirms that the target of a connection accepts {{ output_event.OutputEvent() }} on the given receptor_type.
   {{ output_event.OutputEvent() }} e;
   e.set_sender(*this);
   return target.handles_test_event(e, receptor_type);
 }
 {%- if has_spike_input %}
 
+{%- if neuron_supports_axonal_delay_corrections %}
+
+inline nest_port_t {{neuronName}}::handles_test_event(nest::WeightCorrectionEvent& e, nest_port_t receptor_type)
+{
+  // weight corrections are received on the same ports as the spikes they correct
+  return handles_test_event( static_cast< nest::SpikeEvent& >( e ), receptor_type );
+}
+{%- endif %}
+
 inline nest_port_t {{neuronName}}::handles_test_event(nest::SpikeEvent&, nest_port_t receptor_type)
 {
-{%- if (neuron.get_multiple_receptors())|length > 1 or neuron.is_multisynapse_spikes() %}
-    assert( B_.spike_inputs_.size() == NUM_SPIKE_RECEPTORS );
-    if ( receptor_type < MIN_SPIKE_RECEPTOR or receptor_type >= MAX_SPIKE_RECEPTOR )
+{%- if utils.nestml_spiking_input_port_to_nest_rport_dict(neuron) | length > 1 %}
+    if ( receptor_type < 1 or receptor_type > MAX_SPIKE_RECEPTOR )
     {
       throw nest::UnknownReceptorType( receptor_type, get_name() );
     }
-    return receptor_type - MIN_SPIKE_RECEPTOR;
+    return receptor_type;
 {%- else %}
-    // You should usually not change the code in this function.
-    // It confirms to the connection management system that we are able
-    // to handle @c SpikeEvent on port 0. You need to extend the function
-    // if you want to differentiate between input ports.
     if (receptor_type != 0)
     {
       throw nest::UnknownReceptorType(receptor_type, get_name());
@@ -1040,7 +1127,7 @@ inline nest_port_t {{neuronName}}::handles_test_event(nest::CurrentEvent&, nest_
 {
   // You should usually not change the code in this function.
   // It confirms to the connection management system that we are able
-  // to handle @c CurrentEvent on port 0. You need to extend the function
+  // to handle a CurrentEvent on port 0. You need to extend the function
   // if you want to differentiate between input ports.
   if (receptor_type >= NUM_CONTINUOUS_INPUT_PORTS)
   {
@@ -1053,10 +1140,8 @@ inline nest_port_t {{neuronName}}::handles_test_event(nest::CurrentEvent&, nest_
 inline nest_port_t {{neuronName}}::handles_test_event(nest::DataLoggingRequest& dlr, nest_port_t receptor_type)
 {
   // You should usually not change the code in this function.
-  // It confirms to the connection management system that we are able
-  // to handle @c DataLoggingRequest on port 0.
-  // The function also tells the built-in UniversalDataLogger that this node
-  // is recorded from and that it thus needs to collect data during simulation.
+  // It confirms to the connection management system that we are able to handle a DataLoggingRequest on port 0.
+  // The function also tells the built-in UniversalDataLogger that this node is recorded from and that it thus needs to collect data during simulation.
   if (receptor_type != 0)
   {
     throw nest::UnknownReceptorType(receptor_type, get_name());
@@ -1075,6 +1160,14 @@ inline void {{neuronName}}::get_status(DictionaryDatum&__d) const
 {%-     endfilter %}
 {%- endfor %}
 
+  // internals
+{%- for variable_symbol in neuron.get_internal_symbols() %}
+{%-     set variable = utils.get_internal_variable_by_name(astnode, variable_symbol.get_symbol_name()) %}
+{%-     filter indent(2) %}
+{{ write_in_dictionary.WriteInDictionary("__d", declarations.print_variable_type(variable_symbol), "nest::" + names_namespace + "::_" + variable_symbol.get_symbol_name(), "get_" + printer_no_origin.print(variable) + "()") }}
+{%-     endfilter %}
+{%- endfor %}
+
   // initial values for state variables in ODE or kernel
 {%- for variable_symbol in neuron.get_state_symbols() %}
 {%-     set variable = utils.get_state_variable_by_name(astnode, variable_symbol.get_symbol_name()) %}
@@ -1087,33 +1180,36 @@ inline void {{neuronName}}::get_status(DictionaryDatum&__d) const
 
   {{neuron_parent_class}}::get_status( __d );
 
-{%- if (neuron.get_multiple_receptors())|length > 1 or neuron.is_multisynapse_spikes() %}
-  DictionaryDatum __receptor_type = new Dictionary();
-{%-   for key, ports in utils.get_spike_input_ports_in_pairs(neuron).items() %}
-{%-   set ns = namespace(rport=key) %}
-{%-     for port in ports  %}
-{%-       if not port.has_vector_parameter() %}
-    ( *__receptor_type )[ "{{port.get_symbol_name().upper()}}" ] = {{ns.rport + 1}};
-{%-       else %}
-{%-       set size = utils.get_numeric_vector_size(port) %}
-{%-         for i in range(size)  %}
-    ( *__receptor_type )[ "{{port.get_symbol_name().upper()}}_{{i}}" ] = {{ns.rport + i + 1}},
-{%-         endfor %}
-{%-       endif %}
-{%-     endfor %}
-{%-   endfor %}
-    ( *__d )[ "receptor_types" ] = __receptor_type;
-{%- endif %}
+{%-     if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3))) %}
+  DictionaryDatum __receptor_types = new Dictionary();
+{%-     else %}
+  Dictionary __receptor_types;
+{%-     endif %}
+
+{%- for input_spikes_name, rport in utils.nestml_spiking_input_port_to_nest_rport_dict(astnode).items() %}
+{%-     set ns = namespace(rport=rport) %}
+{%-     set port = utils.get_input_port_by_name(astnode.get_input_blocks(), input_spikes_name.split("__VEC_IDX__")[0]) %}
+{%-     set port_symbol = astnode.get_scope().resolve_to_symbol(port.name, SymbolKind.VARIABLE) %}
+    {{ write_in_dictionary.WriteInDictionary("__receptor_types", "long", input_spikes_name.upper(), rport, true) }}
+{%- endfor %}
+    {{ write_in_dictionary.WriteInDictionary("__d", "DictionaryDatum", "receptor_types", "__receptor_types", true) }}
 
 {%- if (neuron.get_continuous_input_ports())|length > 1 %}
+{%-     if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3))) %}
   DictionaryDatum __continuous_input_type = new Dictionary();
-{%-   for port in neuron.get_continuous_input_ports() %}
-    ( *__continuous_input_type )[ "{{port.get_symbol_name().upper()}}" ] = {{port.get_symbol_name().upper()}};
-{%-    endfor %}
-    ( *__d )[ "continuous_inputs" ] = __continuous_input_type;
+{%-     else %}
+  Dictionary __continuous_input_type;
+{%-     endif %}
+
+{%-     set ns = namespace(count=0) %}
+{%-     for port in neuron.get_continuous_input_ports() %}
+  ( *__continuous_input_type )[ "{{port.get_symbol_name().upper()}}" ] = {{port.get_symbol_name().upper()}};
+{%-         set ns.count = ns.count + 1 %}
+{%-     endfor %}
+  ( *__d )[ "continuous_inputs" ] = __continuous_input_type;
 {%- endif %}
 
-  (*__d)[nest::names::recordables] = recordablesMap_.get_list();
+  {{ write_in_dictionary.WriteInDictionary("__d", "ArrayDatum", "nest::names::recordables", "recordablesMap_.get_list()") }}
 {%- if uses_numeric_solver %}
 {%-     if numeric_solver == "rk45" %}
   {{ write_in_dictionary.WriteInDictionary("__d", "double", "nest::" + names_namespace + "::gsl_abs_error_tol", "P_.__gsl_abs_error_tol") }}
@@ -1180,12 +1276,12 @@ inline void {{neuronName}}::set_status(const DictionaryDatum&__d)
 
 {% if uses_numeric_solver %}
 {%-     if numeric_solver == "rk45" %}
-  updateValue< double >(__d, nest::{{ neuronName }}_names::gsl_abs_error_tol, P_.__gsl_abs_error_tol);
+  {{ read_from_dictionary.ReadFromDictionary("__d", "double", "nest::" + neuronName + "_names::gsl_abs_error_tol", "P_.__gsl_abs_error_tol", "", false) }};
   if ( P_.__gsl_abs_error_tol <= 0. )
   {
     throw nest::BadProperty( "The gsl_abs_error_tol must be strictly positive." );
   }
-  updateValue< double >(__d, nest::{{ neuronName }}_names::gsl_rel_error_tol, P_.__gsl_rel_error_tol);
+  {{ read_from_dictionary.ReadFromDictionary("__d", "double", "nest::" + neuronName + "_names::gsl_rel_error_tol", "P_.__gsl_rel_error_tol", "", false) }};
   if ( P_.__gsl_rel_error_tol < 0. )
   {
     throw nest::BadProperty( "The gsl_rel_error_tol must be zero or positive." );

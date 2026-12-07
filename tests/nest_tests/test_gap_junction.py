@@ -25,19 +25,19 @@ import pytest
 import scipy
 import scipy.signal
 
+# try to import matplotlib; set the result in the flag TEST_PLOTS
+try:
+    import matplotlib as mpl
+    mpl.use("agg")
+    import matplotlib.pyplot as plt
+    TEST_PLOTS = True
+except BaseException:
+    TEST_PLOTS = False
+
 import nest
 
 from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
-
-try:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.ticker
-    import matplotlib.pyplot as plt
-    TEST_PLOTS = True
-except Exception:
-    TEST_PLOTS = False
 
 
 @pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
@@ -73,7 +73,7 @@ class TestGapJunction:
         sim_time = 100.   # [ms]
         pre_spike_times = [1., 16., 31.]    # [ms]
 
-        nest.set_verbosity("M_ALL")
+        NESTTools.set_nest_verbosity("ALL")
         nest.ResetKernel()
         nest.Install("nestml_gap_" + neuron_model + "_module")
 
@@ -88,7 +88,10 @@ class TestGapJunction:
                              params={"spike_times": pre_spike_times})
         pre_parrot = nest.Create("parrot_neuron")
         nest.Connect(pre_sg, pre_parrot)
-        nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999.})
+        try:
+            nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999.})
+        except BaseException:
+            nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999., "receptor_type": pre_neuron.get("receptor_types")["EXC_SPIKES"]})
 
         nest.Connect(pre_neuron,
                      post_neuron,

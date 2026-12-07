@@ -90,7 +90,10 @@ class ASTPowerVisitor(ASTVisitor):
                 if op.is_modulo_op:
                     return self.calculate_numeric_value(lhs) % self.calculate_numeric_value(rhs)
 
-            return self.calculate_numeric_value(expr)
+            if expr.get_expression() and expr.get_expression().numeric_literal:
+                return expr.get_expression().numeric_literal
+
+            raise Exception("Unhandled node type!")
 
         if isinstance(expr, ASTSimpleExpression):
             if expr.get_numeric_literal() is not None:
@@ -110,7 +113,7 @@ class ASTPowerVisitor(ASTVisitor):
                 if PredefinedUnits.is_unit(variable.get_complete_name()):
                     return NESTUnitConverter.get_factor(PredefinedUnits.get_unit(variable.get_complete_name()).get_unit())
 
-                raise Exception("Declaration for symbol '" + str(variable) + "' not found and is not a unit.")
+                raise Exception("Declaration for symbol \"" + str(variable) + "\" not found and is not a unit.")
 
             return self.calculate_numeric_value(symbol.get_declaring_expression())
 
