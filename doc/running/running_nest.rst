@@ -415,7 +415,7 @@ For synapses that are co-generated with a postsynaptic neuron (see :ref:`Generat
 - Structural plasticity is not supported, and connections cannot be changed after the simulation has started.
 - If the synapse draws random numbers when processing a presynaptic spike, these will be drawn again when the processing is repeated, and the outcome can differ from the original one. If a spike was not emitted originally, it cannot be added retrospectively.
 
-Generated neuron models (derived from ``ArchivingNode`` or ``AxonalDelayArchivingNode``) can be the target of synapses with predominantly axonal delays, including the NEST built-in synapse ``stdp_pl_synapse_hom_ax_delay``.
+Generated neuron models derived from ``ArchivingNode`` or ``AxonalDelayArchivingNode`` can be the target of NESTML synapses with predominantly axonal delays. ``AxonalDelayArchivingNode`` provides only the mechanism for retrospective corrections, whereas ``ArchivingNode`` additionally keeps the postsynaptic spike history that is read by the NEST built-in STDP synapses. If the neuron is also connected to by NEST built-in synapses with predominantly axonal delays, such as ``stdp_pl_synapse_hom_ax_delay``, it needs to be derived from ``ArchivingNode``. If it is only the target of NESTML synapses, ``AxonalDelayArchivingNode`` can be used instead, which avoids keeping this additional spike history.
 
 
 Synaptic weights
