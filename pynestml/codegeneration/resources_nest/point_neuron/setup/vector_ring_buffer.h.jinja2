@@ -46,10 +46,14 @@
 
 // C++ includes:
 #include <array>
+#include <iomanip>
+#include <limits>
 #include <list>
+#include <sstream>
 #include <vector>
 
 // Includes from nestkernel:
+#include "exceptions.h"
 #include "kernel_manager.h"
 #include "nest_time.h"
 #include "nest_types.h"
@@ -69,6 +73,18 @@ public:
    * @param  double Value to append.
    */
   void append_value( const long offs, const double );
+
+  /**
+   * Correct a value that was previously appended to the ring buffer list: the first occurrence of ``old_value`` is replaced by ``new_value``.
+   *
+   * Values are matched by exact floating-point comparison. This is sound because ``old_value`` is not recomputed: it is the same stored weight that was transmitted with the original spike, multiplied by the same multiplicity. If several entries are equal to ``old_value``, it does not matter which one is replaced, because the order of the entries in the list carries no meaning.
+   *
+   * @param  offs     Arrival time relative to beginning of slice.
+   * @param  old_value Value to correct.
+   * @param  new_value Corrected value.
+   * @throws KernelException if no entry equal to ``old_value`` is found. Correcting another entry instead would silently change the weight of a different spike, which is wrong for input ports whose spikes are processed individually.
+   */
+  void correct_value( const long offs, const double old_value, const double new_value );
 
   std::vector< double >& get_list( const long offs );
 
@@ -113,6 +129,28 @@ inline void
 VectorRingBuffer::append_value( const long offs, const double v )
 {
   buffer_[ get_index_( offs ) ].push_back( v );
+}
+
+inline void
+VectorRingBuffer::correct_value( const long offs, const double old_value, const double new_value )
+{
+  std::vector< double >& values = buffer_[ get_index_( offs ) ];
+  for ( double& value : values )
+  {
+    if ( value == old_value )
+    {
+      value = new_value;
+      return;
+    }
+  }
+
+  std::ostringstream msg;
+  msg << std::setprecision( std::numeric_limits< double >::max_digits10 )
+      << "VectorRingBuffer::correct_value(): cannot correct a spike weight from " << old_value << " to " << new_value
+      << ", because no spike with weight " << old_value << " was found in the buffer slot at offset " << offs << " ("
+      << values.size() << " spike(s) in the slot). This can happen if the original spike had a multiplicity "
+      << "greater than 1, which is not supported in combination with axonal delay corrections.";
+  throw KernelException( msg.str().c_str() );
 }
 
 inline std::vector< double >&
