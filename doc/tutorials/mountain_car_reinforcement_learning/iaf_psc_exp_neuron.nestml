@@ -50,7 +50,7 @@ model iaf_psc_exp_neuron:
         integrate_odes()
 
     onReceive(spikes_in_port):
-        g_e += spikes_in_port * s
+        g_e += get_weight(spikes_in_port, t)
 
     onCondition(V_m >= V_th):
         # threshold crossing
