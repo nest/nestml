@@ -71,7 +71,7 @@ class ASTOdeEquation(ASTNode):
         """
         decorators_dup = None
         if self.decorators:
-            decorators_dup = [dec.clone() if isinstance(dec, ASTNamespaceDecorator) else str(dec) for dec in
+            decorators_dup = [dec.clone() if isinstance(dec, ASTNamespaceDecorator) else dec for dec in
                               self.decorators]
 
         dup = ASTOdeEquation(lhs=self.lhs.clone(),

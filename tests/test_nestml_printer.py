@@ -72,6 +72,14 @@ class TestNESTMLPrinter:
         model_printer = NESTMLPrinter()
         assert block == model_printer.print(model)
 
+    def test_block_with_variables_with_decorators(self):
+        block = "parameters:\n" \
+                "    a real = 0 @homogeneous\n" \
+                "    b real = 0 @heterogeneous\n"
+        model = ModelParser.parse_block_with_variables(block)
+        model_printer = NESTMLPrinter()
+        assert block == model_printer.print(model)
+
     def test_assignment_with_comments(self):
         assignment = "# pre\n" \
                      "a = b # in\n"

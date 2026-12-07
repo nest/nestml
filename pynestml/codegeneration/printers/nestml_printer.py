@@ -28,6 +28,7 @@ from pynestml.codegeneration.printers.nest_variable_printer import NESTVariableP
 from pynestml.codegeneration.printers.nestml_expression_printer import NESTMLExpressionPrinter
 from pynestml.codegeneration.printers.nestml_function_call_printer import NESTMLFunctionCallPrinter
 from pynestml.codegeneration.printers.nestml_simple_expression_printer import NESTMLSimpleExpressionPrinter
+from pynestml.generated.PyNestMLLexer import PyNestMLLexer
 from pynestml.codegeneration.printers.nestml_variable_printer import NESTMLVariablePrinter
 from pynestml.codegeneration.printers.variable_printer import VariablePrinter
 from pynestml.meta_model.ast_arithmetic_operator import ASTArithmeticOperator
@@ -248,6 +249,10 @@ class NESTMLPrinter(ModelPrinter):
         for decorator in node.get_decorators():
             if isinstance(decorator, ASTNamespaceDecorator):
                 ret += " @" + str(decorator.namespace) + "::" + str(decorator.name)
+            elif decorator == PyNestMLLexer.DECORATOR_HOMOGENEOUS:
+                ret += " @homogeneous"
+            elif decorator == PyNestMLLexer.DECORATOR_HETEROGENEOUS:
+                ret += " @heterogeneous"
             else:
                 ret += " @" + str(decorator)
         ret += print_sl_comment(node.in_comment) + "\n"
