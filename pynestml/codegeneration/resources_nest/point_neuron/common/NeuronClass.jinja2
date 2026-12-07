@@ -59,6 +59,9 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 #include "kernel_manager.h"
 #include "nest_impl.h"
 #include "universal_data_logger_impl.h"
+{%- if neuron_supports_axonal_delay_corrections %}
+#include "axonal_delay_archiving_node_impl.h"
+{%- endif %}
 
 {%- if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3))) %}
 // Includes from sli:
@@ -1304,7 +1307,7 @@ void {{ neuronName }}::handle(nest::WeightCorrectionEvent &e)
     B_.spike_input_{{ input_spikes_name }}_.add_value( __delivery_steps, __new_weight - __old_weight );
 {%-             else %}
 {#-                 generic input port: each spike event is stored individually in the list for its buffer slot #}
-    // replace the weight of the spike in the list; if a spike with the old weight cannot be found, the total weight received in the buffer slot is corrected instead
+    // replace the weight of the spike in the list; throws if no spike with the old weight is found
     B_.spike_input_{{ input_spikes_name }}_.correct_value( __delivery_steps, __old_weight, __new_weight );
 {%-             endif %}
   }

@@ -713,12 +713,12 @@ class NESTCodeGenerator(CodeGenerator):
             namespace["synapse_weight_variable"] = ""
 
         # axonal delays
-        namespace["axonal_delay"] = synapse_name_stripped in self.get_option("axonal_delay_synapses")
-        if namespace["axonal_delay"] and not namespace["nest_has_axonal_delays"]:
+        namespace["synapse_has_axonal_delay"] = synapse_name_stripped in self.get_option("axonal_delay_synapses")
+        if namespace["synapse_has_axonal_delay"] and not namespace["nest_has_axonal_delays"]:
             raise CodeGenerationException("Synapse \"" + synapse_name_stripped + "\" was specified in the \"axonal_delay_synapses\" code generator option, but the targeted NEST Simulator version (" + str(self.get_option("nest_version")) + ") does not support axonal delays")
 
         # whether retrospective weight corrections for predominantly axonal delays are generated (only for synapses that depend on postsynaptic spikes or state, that is, for synapses co-generated with a postsynaptic neuron)
-        namespace["axonal_delay_corrections"] = namespace["axonal_delay"] \
+        namespace["axonal_delay_corrections"] = namespace["synapse_has_axonal_delay"] \
             and "paired_neuron_name" in namespace.keys() \
             and namespace["neuron_supports_axonal_delay_corrections"] \
             and not namespace["vt_ports"] \

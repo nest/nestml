@@ -101,7 +101,7 @@ typedef Dictionary DictionaryDatum;
 
 {#- NEST Connection base class: if NEST supports axonal delays, the class is templated on the container that stores the delay #}
 {%- if nest_has_axonal_delays %}
-{%-     if axonal_delay %}
+{%-     if synapse_has_axonal_delay %}
 {%-         set connection_base_class = "Connection< targetidentifierT, AxonalDendriticDelay >" %}
 {%-     else %}
 {%-         set connection_base_class = "Connection< targetidentifierT, TotalDelay >" %}
@@ -599,7 +599,7 @@ public:
 {%- if nest_has_axonal_delays %}
   using ConnectionBase::get_delay_ms;
   using ConnectionBase::set_delay_ms;
-{%-     if axonal_delay %}
+{%-     if synapse_has_axonal_delay %}
   using ConnectionBase::get_dendritic_delay_ms;
   using ConnectionBase::get_dendritic_delay_steps;
   using ConnectionBase::get_axonal_delay_ms;
@@ -617,7 +617,7 @@ public:
   **/
   inline double get_dendritic_delay_() const
   {
-{%- if axonal_delay %}
+{%- if synapse_has_axonal_delay %}
     return get_dendritic_delay_ms();
 {%- elif nest_has_axonal_delays %}
     return get_delay_ms();
@@ -631,7 +631,7 @@ public:
   **/
   inline double get_axonal_delay_() const
   {
-{%- if axonal_delay %}
+{%- if synapse_has_axonal_delay %}
     return get_axonal_delay_ms();
 {%- else %}
     return 0.;
@@ -757,7 +757,7 @@ public:
     }
 {%- endif %}
 
-{%- if axonal_delay %}
+{%- if synapse_has_axonal_delay %}
 
     if ( get_axonal_delay_ms() + get_dendritic_delay_ms() < kernel().connection_manager.get_stdp_eps() )
     {
@@ -1386,7 +1386,7 @@ void
 {%-     if not isHomogeneous and not is_delta_kernel(synapse.get_kernel_by_name(variable_symbol.name)) and not variable_symbol.is_inline_expression %}
 {%-         if variable.get_name() == nest_codegen_opt_delay_variable %}
 // special treatment of NEST delay
-{%-             if axonal_delay %}
+{%-             if synapse_has_axonal_delay %}
 if ({{ exists_in_dictionary.ExistsInDictionary("__d", synapseName + "_names::_" + nest_codegen_opt_delay_variable) }})
 {
   throw BadProperty( "The delay variable '{{ nest_codegen_opt_delay_variable }}' corresponds to the total transmission delay, which cannot be set for synapses with axonal delays because of ambiguity. Please set 'dendritic_delay' and 'axonal_delay' instead." );
@@ -1431,7 +1431,7 @@ if ({{ exists_in_dictionary.ExistsInDictionary("__d", "names::weight") }})
 {%-     set isHomogeneous = PyNestMLLexer["DECORATOR_HOMOGENEOUS"] in variable_symbol.get_decorators() %}
 {%-     if not isHomogeneous and not is_delta_kernel(synapse.get_kernel_by_name(variable_symbol.name)) %}
 {%-         if variable.get_name() == nest_codegen_opt_delay_variable %}
-{%-             if not axonal_delay %}
+{%-             if not synapse_has_axonal_delay %}
 // special treatment of NEST delay
 {%-                 if nest_has_axonal_delays %}
 set_delay_ms(tmp_{{ nest_codegen_opt_delay_variable }});
