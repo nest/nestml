@@ -481,7 +481,7 @@ class NESTCodeGenerator(CodeGenerator):
         if isinstance(homogeneous_parameters, str):
             homogeneous_parameters = [homogeneous_parameters]
 
-        return list(homogeneous_parameters)
+        return homogeneous_parameters
 
     def _check_homogeneous_parameters_codegen_opt(self, synapse: ASTModel) -> None:
         r"""Check that all parameters specified as homogeneous for this synapse in the ``homogeneous_parameters`` code generator option are parameters of the synapse."""
@@ -499,14 +499,12 @@ class NESTCodeGenerator(CodeGenerator):
         if not (synapse_name_stripped in self.get_option("weight_variable").keys()):
             code, message = Messages.get_weight_variable_not_specified()
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
         if not ASTUtils.get_variable_by_name(synapse, self.get_option("weight_variable")[synapse_name_stripped]):
             code, message = Messages.get_weight_variable_not_found(variable_name=self.get_option("weight_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _check_delay_variable_codegen_opt(self, synapse: ASTModel) -> None:
         synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
@@ -514,8 +512,7 @@ class NESTCodeGenerator(CodeGenerator):
         if self.get_option("delay_variable") and not (synapse_name_stripped in self.get_option("delay_variable").keys() and ASTUtils.get_variable_by_name(synapse, self.get_option("delay_variable")[synapse_name_stripped])):
             code, message = Messages.get_delay_variable_not_found(variable_name=self.get_option("delay_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _get_model_namespace(self, astnode: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> Dict:
         namespace = {}

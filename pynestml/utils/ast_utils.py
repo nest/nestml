@@ -2310,8 +2310,6 @@ class ASTUtils:
         if node is None or not homogeneous_parameters:
             return
 
-        all_homogeneous_parameters = [parameter.name for parameter in node.get_parameter_symbols() if parameter.name in homogeneous_parameters]
-
         # change the block type
         class ASTHomogeneousParametersBlockTypeChangeVisitor(ASTVisitor):
             def __init__(self, all_homogeneous_parameters):
@@ -2333,7 +2331,7 @@ class ASTUtils:
                     Logger.log_message(None, -1, "Changing block type of variable " + str(node.get_complete_name()),
                                        None, LoggingLevel.INFO)
 
-        visitor = ASTHomogeneousParametersBlockTypeChangeVisitor(all_homogeneous_parameters)
+        visitor = ASTHomogeneousParametersBlockTypeChangeVisitor(homogeneous_parameters)
         node.accept(visitor)
 
     @classmethod
