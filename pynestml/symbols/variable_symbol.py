@@ -128,10 +128,6 @@ class VariableSymbol(Symbol):
         self.decorators = decorators
         self.namespace_decorators = namespace_decorators
 
-    def is_homogeneous(self):
-        from pynestml.generated.PyNestMLLexer import PyNestMLLexer
-        return PyNestMLLexer.DECORATOR_HOMOGENEOUS in self.decorators
-
     def has_decorators(self):
         return len(self.decorators) > 0
 
