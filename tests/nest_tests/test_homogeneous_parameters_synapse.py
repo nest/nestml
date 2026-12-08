@@ -90,10 +90,9 @@ class TestHomogeneousParametersSynapse:
     def _connect_and_simulate(self, synapse_model_name: str, n_spikes: int):
         r"""Connect the parrot neuron to the postsynaptic neuron using the given synapse model, and simulate. Returns the connection."""
         nest.Connect(self.pre_neuron, self.post_neuron, "all_to_all", syn_spec={"synapse_model": synapse_model_name})
+        nest.Simulate(10. * (n_spikes + 1))
         conn = nest.GetConnections(source=self.pre_neuron, synapse_model=synapse_model_name)
         assert len(conn) == 1
-
-        nest.Simulate(10. * (n_spikes + 1))
 
         return conn
 
@@ -185,6 +184,7 @@ class TestHomogeneousParametersSynapse:
 
         V_m_before_sim = self.post_neuron.V_m
         nest.Simulate(10. * (n_spikes + 1))
+        conn = nest.GetConnections(source=self.pre_neuron, synapse_model=synapse_model_name)
         np.testing.assert_allclose(conn.get("x"), 2. + n_spikes)
         assert self.post_neuron.V_m > V_m_before_sim
 
