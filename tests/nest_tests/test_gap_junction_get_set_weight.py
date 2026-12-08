@@ -34,12 +34,9 @@ except BaseException:
 
 import nest
 
-from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestGapJunctionGetSetWeight:
     r"""Test that getting and setting the gap junction weight works correctly"""
 
@@ -87,6 +84,10 @@ class TestGapJunctionGetSetWeight:
         np.testing.assert_allclose(gap_syn.weight, 123. + np.e)
 
         nest.Simulate(10.)
+
+        # Simulate() may invalidate existing SynapseCollections
+        static_syn = nest.GetConnections(pre_neuron, post_neuron, synapse_model="static_synapse")
+        gap_syn = nest.GetConnections(pre_neuron, post_neuron, synapse_model="gap_junction")
 
         np.testing.assert_allclose(static_syn.weight, 42. + np.pi)
         np.testing.assert_allclose(gap_syn.weight, 123. + np.e)

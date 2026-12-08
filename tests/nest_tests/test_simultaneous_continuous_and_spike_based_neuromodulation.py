@@ -38,8 +38,6 @@ from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestSimultaneousContinuousAndSpikeBasedNeuromodulation:
     r"""
     Test that a combination of continuous-time-based and spike-based neuromodulation in a synapse compiles.
@@ -168,9 +166,6 @@ class TestSimultaneousContinuousAndSpikeBasedNeuromodulation:
         nest.Connect(post_neuron, spikedet_post)
         nest.Connect(vt_parrot, spikedet_vt)
 
-        # get STDP synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")
-
         t = 0.
         t_hist = []
         w_hist = []
@@ -178,6 +173,7 @@ class TestSimultaneousContinuousAndSpikeBasedNeuromodulation:
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")    # Simulate() may invalidate existing SynapseCollections
             w_hist.append(nest.GetStatus(syn)[0]["w"])
 
         return t_hist, w_hist
