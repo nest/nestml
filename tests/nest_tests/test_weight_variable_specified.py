@@ -46,8 +46,6 @@ class TestWeightVariableSpecified:
                                                                      "synapses": {"stdp_synapse": {"post_ports": ["post_spikes"]}}}]})
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestSynapseWeightGetSet:
     """Check that we can get and set the weight parameter of a synapse"""
 
@@ -140,10 +138,12 @@ class TestSynapseWeightGetSet:
         assert len(syn) == 1
         syn[0].weight = 42.
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)    # Simulate() may invalidate existing SynapseCollections
         np.testing.assert_allclose(syn[0].get("weight"), 42.)
         np.testing.assert_allclose(syn[0].get("x"), 42.)
         syn.weight = 21.
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)
         np.testing.assert_allclose(syn[0].get("weight"), 21.)
         np.testing.assert_allclose(syn[0].get("x"), 21.)
 

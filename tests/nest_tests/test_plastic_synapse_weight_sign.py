@@ -43,8 +43,6 @@ from pynestml.frontend.pynestml_frontend import generate_nest_target
 synapse_model_names = ["stdp_synapse", "stdp_triplet_synapse"]   # TODO: nearest-neighbour STDP synapses cannot yet be tested using this protocol
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestPlasticSynapseWeightSign:
     r"""Test that the sign of the weight of plastic synapses never changes (negative stays negative, positive stays positive)"""
 
@@ -115,9 +113,11 @@ class TestPlasticSynapseWeightSign:
                              "mu_plus": 0.,    # additive STDP
                              "mu_minus": 0.})    # additive STDP
         nest.Connect(pre_neuron, post_neuron, syn_spec=syn_opts)
-        syn = nest.GetConnections(source=pre_neuron, synapse_model=synapse_model_name + "_nestml__with_" + self.neuron_model_name + "_nestml")
 
         nest.Simulate(100. + max(np.amax(pre_spike_times), np.amax(post_spike_times)))
+
+        # get the synapse after simulating, as Simulate() may invalidate existing SynapseCollections
+        syn = nest.GetConnections(source=pre_neuron, synapse_model=synapse_model_name + "_nestml__with_" + self.neuron_model_name + "_nestml")
 
         if test == "potentiation":
             post_spike_times = pre_spike_times + 10.
