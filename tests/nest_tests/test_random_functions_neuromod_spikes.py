@@ -29,8 +29,6 @@ from pynestml.frontend.pynestml_frontend import generate_nest_target
 from pynestml.codegeneration.nest_tools import NESTTools
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestRandomFunctionsWithNeuromodSpikes:
     """Tests for random functions like ``random_uniform`` and ``random_normal`` with neuromodulated spikes
     """
@@ -141,9 +139,9 @@ class TestRandomFunctionsWithNeuromodSpikes:
         nest.Connect(pre_neuron, post_neuron, "all_to_all",
                      syn_spec={"synapse_model": "neuromod_stdp_nestml_rec", "receptor_type": 0})
 
-        # get STDP synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="neuromod_stdp_nestml_rec")
-
         nest.Simulate(sim_time)
+
+        # get the synapse after simulating, as Simulate() may invalidate existing SynapseCollections
+        syn = nest.GetConnections(source=pre_neuron, synapse_model="neuromod_stdp_nestml_rec")
 
         return syn.x, syn.y
