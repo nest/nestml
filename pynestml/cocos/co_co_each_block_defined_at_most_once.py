@@ -39,6 +39,8 @@ class CoCoEachBlockDefinedAtMostOnce(CoCo):
     """
     This context condition ensures that each block is defined at most once.
 
+    An onReceive handler must also be unique for its input port or vector index.
+
     Not allowed:
 
     .. code:: nestml
@@ -58,6 +60,18 @@ class CoCoEachBlockDefinedAtMostOnce(CoCo):
         :param node: a single model instance.
         """
         assert isinstance(node, ASTModel), "This coco can only be called on ASTModels!"
+
+        receive_ports = set()
+        for block in node.get_on_receive_blocks():
+            variable = block.get_input_port_variable()
+            port = variable.get_name()
+            if variable.has_vector_parameter():
+                port = f"{port}[{variable.get_vector_parameter()}]"
+            if port in receive_ports:
+                code, message = Messages.get_block_not_defined_correctly(f'onReceive({port})', False)
+                Logger.log_message(code=code, message=message, node=node, error_position=block.get_source_position(),
+                                   log_level=LoggingLevel.ERROR)
+            receive_ports.add(port)
 
         if len(node.get_state_blocks()) > 1:
             code, message = Messages.get_block_not_defined_correctly("State", False)
