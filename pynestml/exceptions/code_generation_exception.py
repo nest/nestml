@@ -1,13 +1,6 @@
-# CoCoOutputPortTypeContinuous.nestml
-# ###################################
+# -*- coding: utf-8 -*-
 #
-# Description
-# +++++++++++
-#
-# This model is used to test if broken CoCos are identified correctly. Here, test that an error is raised when a continous-time output port is defined as having attributes.
-#
-# Copyright statement
-# +++++++++++++++++++
+# code_generation_exception.py
 #
 # This file is part of NEST.
 #
@@ -25,7 +18,10 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
-#
-model output_port_types_neuron:
-    output:
-        continuous(foo real)
+
+
+class CodeGenerationException(Exception):
+    """
+    This exception is thrown whenever a failure occurs while generating code.
+    """
+    pass

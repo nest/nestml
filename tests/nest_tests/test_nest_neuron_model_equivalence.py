@@ -127,9 +127,10 @@ class TestNESTNeuronModelEquivalence:
         self._test_model_equivalence_spiking("iaf_cond_beta", "iaf_cond_beta_neuron_nestml", nest_model_parameters=iaf_cond_beta_nest_model_parameters, nestml_model_parameters=iaf_cond_beta_nestml_model_parameters)
         self._test_model_equivalence_fI_curve("iaf_cond_beta", "iaf_cond_beta_neuron_nestml")
 
-        self._test_model_equivalence_subthreshold("izhikevich", "izhikevich_neuron_alt_int_nestml")
-        self._test_model_equivalence_spiking("izhikevich", "izhikevich_neuron_alt_int_nestml")
-        self._test_model_equivalence_fI_curve("izhikevich", "izhikevich_neuron_alt_int_nestml")
+        izhikevich_initial_state = {"V_m": -70., "U_m": 0.2 * -70.}  # NEST defaults to V_m = -65 mV; NESTML starts at the resting potential of -70 mV
+        self._test_model_equivalence_subthreshold("izhikevich", "izhikevich_neuron_alt_int_nestml", model_initial_state=izhikevich_initial_state)
+        self._test_model_equivalence_spiking("izhikevich", "izhikevich_neuron_alt_int_nestml", model_initial_state=izhikevich_initial_state)
+        self._test_model_equivalence_fI_curve("izhikevich", "izhikevich_neuron_alt_int_nestml", model_initial_state=izhikevich_initial_state)
 
         nestml_hh_psc_alpha_model_parameters = {"gsl_abs_error_tol": 1E-3, "gsl_rel_error_tol": 0.}  # matching the defaults in NEST
         self._test_model_equivalence_subthreshold("hh_psc_alpha", "hh_psc_alpha_neuron_nestml", nestml_model_parameters=nestml_hh_psc_alpha_model_parameters)
