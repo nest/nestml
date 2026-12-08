@@ -109,9 +109,6 @@ class NoisySynapseTest(unittest.TestCase):
         nest.Connect(mm, post_neuron)
         nest.Connect(pre_neuron, spikedet_pre)
 
-        # get noisy_synapse synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="noisy_synapse_nestml_rec")
-
         n_steps = int(np.ceil(sim_time / resolution)) + 1
         t = 0.
         t_hist = []
@@ -120,6 +117,7 @@ class NoisySynapseTest(unittest.TestCase):
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="noisy_synapse_nestml_rec")    # Simulate() may invalidate existing SynapseCollections
             w_hist.append(nest.GetStatus(syn)[0]["w"])
 
         # plot

@@ -118,6 +118,7 @@ class TestTimeVariable:
         while nest.biological_time < T_sim:
             nest.Simulate(sim_interval)
             timevec.append(nest.biological_time)
+            syn = nest.GetConnections(nrn[0], nrn[1])    # Simulate() may invalidate existing SynapseCollections
             x.append(syn[0].get("x"))
             y.append(syn[0].get("y"))
 
@@ -209,6 +210,7 @@ class TestTimeVariable:
         while nest.biological_time < T_sim:
             nest.Simulate(sim_interval)
             timevec.append(nest.biological_time)
+            syn = nest.GetConnections(nrn[0], nrn[1])    # Simulate() may invalidate existing SynapseCollections
             x.append(syn[0].get("x"))
             y.append(syn[0].get("y"))
             z.append(syn[0].get("z"))

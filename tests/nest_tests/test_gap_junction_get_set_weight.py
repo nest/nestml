@@ -85,5 +85,9 @@ class TestGapJunctionGetSetWeight:
 
         nest.Simulate(10.)
 
+        # Simulate() may invalidate existing SynapseCollections
+        static_syn = nest.GetConnections(pre_neuron, post_neuron, synapse_model="static_synapse")
+        gap_syn = nest.GetConnections(pre_neuron, post_neuron, synapse_model="gap_junction")
+
         np.testing.assert_allclose(static_syn.weight, 42. + np.pi)
         np.testing.assert_allclose(gap_syn.weight, 123. + np.e)

@@ -133,10 +133,12 @@ class TestSynapseDelayGetSet:
         syn = nest.GetConnections(nrn, nrn)
         assert len(syn) == 1
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)    # Simulate() may invalidate existing SynapseCollections
         np.testing.assert_allclose(syn[0].get("delay"), 42.)
         np.testing.assert_allclose(syn[0].get("x"), 42.)
         syn.delay = 21.
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)
         np.testing.assert_allclose(syn[0].get("delay"), 21.)
         np.testing.assert_allclose(syn[0].get("x"), 21.)
 

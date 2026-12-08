@@ -122,7 +122,8 @@ def run_stdp_network(pre_spike_time, post_spike_time,
     # run the simulation
     nest.Simulate(sim_time)
 
-    # get STDP synapse and weight after protocol
+    # get STDP synapse and weight after protocol (Simulate() may invalidate existing SynapseCollections)
+    syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")
     updated_weight = nest.GetStatus(syn)[0][weight_variable_name]
 
     actual_t_pre_sp = nest.GetStatus(spikedet_pre)[0]["events"]["times"][0]

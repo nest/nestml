@@ -124,6 +124,7 @@ class TestSynapseNumericSolver:
         sim_step_size = 1.
         for i in np.arange(0., sim_time, sim_step_size):
             nest.Simulate(sim_step_size)
+            connections = nest.GetConnections(source=sg, synapse_model=synapse_model)    # Simulate() may invalidate existing SynapseCollections
             syn_stats = connections.get()
             x += [syn_stats["x"]]
             y += [syn_stats["y"]]

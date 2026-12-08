@@ -107,6 +107,7 @@ class TestDopaSecondOrder:
         n_timesteps = int(np.ceil(t_stop / resolution))
         for timestep in range(n_timesteps):
             nest.Simulate(resolution)
+            syn = nest.GetConnections(pre_neuron, post_neuron)    # Simulate() may invalidate existing SynapseCollections
             log["t"].append(nest.biological_time)
             log["dopa_rate"].append(syn.dopa_rate)
             log["dopa_rate_d"].append(syn.dopa_rate_d)

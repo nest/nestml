@@ -118,7 +118,7 @@ class TestSynapseContinuousThirdFactorIsPostsynapticInlineExpression:
         syn_opts = {"synapse_model": self.synapse_model_name + "_nestml__with_" + self.neuron_model_name + "_nestml"}
 
         nest.Connect(pre_neuron, post_neuron, syn_spec=syn_opts | {"receptor_type": receptor_types["SPIKES_AMPA"]})
-        syn = nest.GetConnections(source=pre_neuron, synapse_model=self.synapse_model_name + "_nestml__with_" + self.neuron_model_name + "_nestml")
+        syn = nest.GetConnections(source=pre_neuron, synapse_model=syn_opts["synapse_model"])
         assert len(syn) == 1
 
         T_sim = 100. + max(np.amax(pre_spike_times), np.amax(post_spike_times))  # [ms]
@@ -129,6 +129,7 @@ class TestSynapseContinuousThirdFactorIsPostsynapticInlineExpression:
         while nest.biological_time < T_sim:
             nest.Simulate(sim_interval)
             timevec.append(nest.biological_time)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model=syn_opts["synapse_model"])    # Simulate() may invalidate existing SynapseCollections
             w.append(syn[0].get("w"))
 
         #

@@ -168,10 +168,6 @@ class TestNESTTsodyksSynapse:
         nest.Connect(pre_neuron_ref, spikedet_pre_ref)
         nest.Connect(post_neuron_ref, spikedet_post_ref)
 
-        # get tsodyks synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="tsodyks_nestml_rec")
-        syn_ref = nest.GetConnections(source=pre_neuron_ref, synapse_model=ref_synapse_model_name)
-
         # simulate
         t = 0.
         t_hist = []
@@ -185,6 +181,9 @@ class TestNESTTsodyksSynapse:
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            # Simulate() may invalidate existing SynapseCollections
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="tsodyks_nestml_rec")
+            syn_ref = nest.GetConnections(source=pre_neuron_ref, synapse_model=ref_synapse_model_name)
             for key in ["x", "y", "u"]:
                 hist_ref[key].append(nest.GetStatus(syn_ref)[0][key])
                 hist[key].append(nest.GetStatus(syn)[0][key])

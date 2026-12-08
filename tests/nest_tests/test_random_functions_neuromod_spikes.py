@@ -139,9 +139,9 @@ class TestRandomFunctionsWithNeuromodSpikes:
         nest.Connect(pre_neuron, post_neuron, "all_to_all",
                      syn_spec={"synapse_model": "neuromod_stdp_nestml_rec", "receptor_type": 0})
 
-        # get STDP synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="neuromod_stdp_nestml_rec")
-
         nest.Simulate(sim_time)
+
+        # get the synapse after simulating, as Simulate() may invalidate existing SynapseCollections
+        syn = nest.GetConnections(source=pre_neuron, synapse_model="neuromod_stdp_nestml_rec")
 
         return syn.x, syn.y
