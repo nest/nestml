@@ -168,9 +168,6 @@ class TestSimultaneousContinuousAndSpikeBasedNeuromodulation:
         nest.Connect(post_neuron, spikedet_post)
         nest.Connect(vt_parrot, spikedet_vt)
 
-        # get STDP synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")
-
         t = 0.
         t_hist = []
         w_hist = []
@@ -178,6 +175,7 @@ class TestSimultaneousContinuousAndSpikeBasedNeuromodulation:
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")    # Simulate() may invalidate existing SynapseCollections
             w_hist.append(nest.GetStatus(syn)[0]["w"])
 
         return t_hist, w_hist

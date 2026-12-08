@@ -131,10 +131,10 @@ class TestSynapsePriority:
         nest.Connect(pre_neuron, spikedet_pre)
         nest.Connect(post_neuron, spikedet_post)
 
-        # get STDP synapse
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="syn_nestml")
-
         nest.Simulate(sim_time)
+
+        # get STDP synapse (after simulating, as Simulate() may invalidate existing SynapseCollections)
+        syn = nest.GetConnections(source=pre_neuron, synapse_model="syn_nestml")
 
         return syn.get("tr")
 
