@@ -78,6 +78,7 @@ class TestRNGInSynapse:
         samples = []
         for i in range(n_samples):
             nest.Simulate(1.)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="syn_nestml_rec")    # Simulate() may invalidate existing SynapseCollections
             samples.append(syn.foo)
 
         np.testing.assert_allclose(np.mean(samples), 0, atol=0.1)
