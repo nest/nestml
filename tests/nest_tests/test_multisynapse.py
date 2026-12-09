@@ -19,10 +19,8 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
-import nest
 import numpy as np
 import os
-import pytest
 
 # try to import matplotlib; set the result in the flag TEST_PLOTS
 try:
@@ -33,12 +31,12 @@ try:
 except BaseException:
     TEST_PLOTS = False
 
+import nest
+
 from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestNestMultiSynapse:
 
     def test_multisynapse(self):
@@ -149,13 +147,13 @@ class TestNestMultiSynapse:
         receptor_types = nest.GetStatus(neuron, "receptor_types")[0]
 
         sg = nest.Create("spike_generator", params={"spike_times": [20., 80.]})
-        nest.Connect(sg, neuron, syn_spec={"receptor_type": receptor_types["SPIKES_0"], "weight": 1000., "delay": 0.1})
+        nest.Connect(sg, neuron, syn_spec={"receptor_type": receptor_types["SPIKES__VEC_IDX__0"], "weight": 1000., "delay": 0.1})
 
         sg2 = nest.Create("spike_generator", params={"spike_times": [40., 60.]})
-        nest.Connect(sg2, neuron, syn_spec={"receptor_type": receptor_types["SPIKES_1"], "weight": -1000., "delay": 0.1})
+        nest.Connect(sg2, neuron, syn_spec={"receptor_type": receptor_types["SPIKES__VEC_IDX__1"], "weight": 1000., "delay": 0.1})
 
         sg3 = nest.Create("spike_generator", params={"spike_times": [30., 70.]})
-        nest.Connect(sg3, neuron, syn_spec={"receptor_type": receptor_types["SPIKES_2"], "weight": 500., "delay": 0.1})
+        nest.Connect(sg3, neuron, syn_spec={"receptor_type": receptor_types["SPIKES__VEC_IDX__2"], "weight": 500., "delay": 0.1})
 
         mm = nest.Create("multimeter", params={"record_from": [
             "I_kernel1__X__spikes__VEC_IDX__0", "I_kernel2__X__spikes__VEC_IDX__1", "I_kernel3__X__spikes__VEC_IDX__2"], "interval": nest.resolution})
@@ -199,4 +197,4 @@ class TestNestMultiSynapse:
             fig.savefig("/tmp/test_multisynapse_vector.png")
 
         # testing
-        np.testing.assert_almost_equal(V_m[-1], -72.77067117288824)
+        np.testing.assert_almost_equal(V_m[-1], -72.7358433852475)

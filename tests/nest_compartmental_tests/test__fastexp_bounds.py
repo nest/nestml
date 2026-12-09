@@ -208,25 +208,25 @@ class TestFastExpBounds:
     @staticmethod
     def _tau_m_Na(v_comp):
         with np.errstate(divide="ignore", invalid="ignore"):
-            simd_cse_tmp_Na0 = 0.111111111 * v_comp
+            simd_cse_tmp_Na0 = 0.111111111111111 * v_comp
             simd_cse_tmp_Na1 = (0.182 * v_comp + 6.372366) / (
-                1.0 - 0.0204385321 * np.exp(-simd_cse_tmp_Na0)
+                1.0 - 0.020438532058318 * np.exp(-simd_cse_tmp_Na0)
             )
             simd_cse_tmp_Na2 = 1.0 / (
                 simd_cse_tmp_Na1
-                + ((-0.124) * v_comp - 4.341612) / (1.0 - 48.9271929 * np.exp(simd_cse_tmp_Na0))
+                + ((-0.124) * v_comp - 4.341612) / (1.0 - 48.9271928701465 * np.exp(simd_cse_tmp_Na0))
             )
-            return 0.31152648 * simd_cse_tmp_Na2
+            return 0.311526479750779 * simd_cse_tmp_Na2
 
     @staticmethod
     def _m_inf_Na(v_comp):
-        simd_cse_tmp_Na0 = 0.111111111 * v_comp
+        simd_cse_tmp_Na0 = 0.111111111111111 * v_comp
         simd_cse_tmp_Na1 = (0.182 * v_comp + 6.372366) / (
-            1.0 - 0.0204385321 * np.exp(-simd_cse_tmp_Na0)
+            1.0 - 0.020438532058318 * np.exp(-simd_cse_tmp_Na0)
         )
         simd_cse_tmp_Na2 = 1.0 / (
             simd_cse_tmp_Na1
-            + ((-0.124) * v_comp - 4.341612) / (1.0 - 48.9271929 * np.exp(simd_cse_tmp_Na0))
+            + ((-0.124) * v_comp - 4.341612) / (1.0 - 48.9271928701465 * np.exp(simd_cse_tmp_Na0))
         )
         return simd_cse_tmp_Na1 * simd_cse_tmp_Na2
 

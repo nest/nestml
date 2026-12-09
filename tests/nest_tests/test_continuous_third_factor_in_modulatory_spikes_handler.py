@@ -25,12 +25,9 @@ import re
 
 import nest
 
-from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestContinuousThirdFactorInModulatorySpikesHandler:
     r"""Test that continuous third factors can be accessed in the modulatory spikes handler in a synapse model."""
 
@@ -74,7 +71,7 @@ class TestContinuousThirdFactorInModulatorySpikesHandler:
         neuron1 = nest.Create("parrot_neuron")
         neuron2 = nest.Create(nestml_model_name)
         nest.CopyModel(synapse_model_name, "my_nestml_synapse", {"volume_transmitter": vt})
-        nest.Connect(neuron1, neuron2, syn_spec={"synapse_model": "my_nestml_synapse", "weight": 1., "delay": 1.})
+        nest.Connect(neuron1, neuron2, syn_spec={"synapse_model": "my_nestml_synapse", "weight": 1., "delay": 1., "receptor_type": neuron2.get("receptor_types")["EXC_SPIKES"]})
 
         sg = nest.Create("spike_generator",
                          params={"spike_times": [20., 50., 80.]})

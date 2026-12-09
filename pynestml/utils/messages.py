@@ -58,7 +58,6 @@ class MessageCode(Enum):
     ARG_NOT_SPIKE_INPUT = 20
     NUMERATOR_NOT_ONE = 21
     ORDER_NOT_DECLARED = 22
-    CONTINUOUS_INPUT_PORT_WITH_QUALIFIERS = 23
     BLOCK_NOT_CORRECT = 24
     VARIABLE_NOT_IN_STATE_BLOCK = 25
     WRONG_NUMBER_OF_ARGS = 26
@@ -139,26 +138,32 @@ class MessageCode(Enum):
     NON_CONSTANT_EXPONENT = 111
     RESOLUTION_FUNC_USED = 112
     TIMESTEP_FUNCTION_LEGALLY_USED = 113
-    RANDOM_FUNCTIONS_LEGALLY_USED = 113
-    EXPONENT_MUST_BE_INTEGER = 114
-    EMIT_SPIKE_OUTPUT_PORT_TYPE_DIFFERS = 115
-    CONTINUOUS_OUTPUT_PORT_MAY_NOT_HAVE_ATTRIBUTES = 116
-    INTEGRATE_ODES_ARG_HIGHER_ORDER = 117
-    DELAY_VARIABLE_NOT_SPECIFIED = 118
-    WEIGHT_VARIABLE_NOT_SPECIFIED = 119
-    DELAY_VARIABLE_NOT_FOUND = 120
-    WEIGHT_VARIABLE_NOT_FOUND = 121
-    CM_VAR_MULTIUSE = 122
-    CM_INVALID_CONVOLUTION_BUFFER = 123
-    UNKNOWN_NEURON_SYNAPSE_PAIR_MODEL = 124
-    CM_UNRESOLVED_FUNCTION_DEPENDENCY = 125
-    CM_UNRESOLVED_VARIABLE_DEPENDENCY = 126
-    CONVOLVE_NEEDS_BUFFER_PARAMETER = 127
-    CM_INTEGRATE_ODES_IGNORED = 128
-    CM_FASTEXP_ACCURACY_WARNING = 129
-    NOT_ALLOWED_TO_ASSIGN_TO_A_UNIT_TYPE = 130
-    VARIABLE_USED_AS_A_UNIT = 131
-    NO_SOLITARY_PHYSICAL_UNITS = 132
+    RANDOM_FUNCTIONS_LEGALLY_USED = 114
+    EXPONENT_MUST_BE_INTEGER = 115
+    EMIT_SPIKE_OUTPUT_PORT_TYPE_DIFFERS = 116
+    CONTINUOUS_OUTPUT_PORT_MAY_NOT_HAVE_ATTRIBUTES = 117
+    INTEGRATE_ODES_ARG_HIGHER_ORDER = 118
+    DELAY_VARIABLE_NOT_SPECIFIED = 119
+    WEIGHT_VARIABLE_NOT_SPECIFIED = 120
+    DELAY_VARIABLE_NOT_FOUND = 121
+    WEIGHT_VARIABLE_NOT_FOUND = 122
+    CM_VAR_MULTIUSE = 123
+    CM_INVALID_CONVOLUTION_BUFFER = 124
+    UNKNOWN_NEURON_SYNAPSE_PAIR_MODEL = 125
+    CM_UNRESOLVED_FUNCTION_DEPENDENCY = 126
+    CM_UNRESOLVED_VARIABLE_DEPENDENCY = 127
+    CONVOLVE_NEEDS_BUFFER_PARAMETER = 128
+    CM_INTEGRATE_ODES_IGNORED = 129
+    CM_FASTEXP_ACCURACY_WARNING = 130
+    NOT_ALLOWED_TO_ASSIGN_TO_A_UNIT_TYPE = 131
+    VARIABLE_USED_AS_A_UNIT = 132
+    NO_SOLITARY_PHYSICAL_UNITS = 133
+    SPIKING_INPUT_PORT_NAME_ILLEGALLY_USED = 134
+    NEST_RANDOM_FUNCTIONS_LEGALLY_USED = 135
+    VARIABLE_DEFINITION_IN_PARAMETERS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK = 136
+    VARIABLE_DEFINITION_IN_PARAMETERS_BLOCK_NOT_ALLOWED_TO_REFER_TO_INTERNALS_BLOCK = 137
+    VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK = 138
+    HOMOGENEOUS_PARAMETER_NOT_FOUND = 139
 
 
 class Messages:
@@ -1188,8 +1193,18 @@ class Messages:
 
     @classmethod
     def get_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
-        message = "The function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
+        message = "The function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks, or as part of initialisation expressions of state, parameters or internals."
         return MessageCode.RANDOM_FUNCTIONS_LEGALLY_USED, message
+
+    @classmethod
+    def get_nest_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
+        message = "When generating code for NEST Simulator, the function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
+        return MessageCode.NEST_RANDOM_FUNCTIONS_LEGALLY_USED, message
+
+    @classmethod
+    def get_nest_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
+        message = "When generating code for NEST Simulator, the function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
+        return MessageCode.NEST_RANDOM_FUNCTIONS_LEGALLY_USED, message
 
     @classmethod
     def get_continuous_output_port_cannot_have_attributes(cls) -> Tuple[MessageCode, str]:
@@ -1213,6 +1228,12 @@ class Messages:
         message = "Weight variable \"" + variable_name + "\" not found in synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#dendritic-delay-and-synaptic-weight"
 
         return MessageCode.WEIGHT_VARIABLE_NOT_FOUND, message
+
+    @classmethod
+    def get_homogeneous_parameter_not_found(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Parameter \"" + variable_name + "\" was specified in the \"homogeneous_parameters\" code generator option, but was not found in the parameters block of the synapse. Please see https://nestml.readthedocs.io/en/latest/running/running_nest.html#homogeneous-synaptic-parameters"
+
+        return MessageCode.HOMOGENEOUS_PARAMETER_NOT_FOUND, message
 
     @classmethod
     def get_not_allowed_to_assign_to_a_unit_type(cls, variable_name: str) -> Tuple[MessageCode, str]:
@@ -1243,3 +1264,31 @@ class Messages:
         message = "No free-standing physical units allowed (" + variable_name + ")"
 
         return MessageCode.NO_SOLITARY_PHYSICAL_UNITS, message
+
+    @classmethod
+    def get_spike_input_port_appears_outside_equation_rhs_and_event_handler(cls, name):
+        message = "Spiking input port names (in this case '" + name + "') can only be used in the right-hand side of equations or in the ``get_weight()`` function inside an onReceive block!"
+        return MessageCode.SPIKING_INPUT_PORT_NAME_ILLEGALLY_USED, message
+
+    @classmethod
+    def get_vector_input_ports_should_be_of_constant_size(cls):
+        message = "Vector input ports should be of constant size (this is a limitation of NEST Simulator)"
+        return MessageCode.VECTOR_INPUT_PORTS_SHOULD_BE_OF_CONSTANT_SIZE, message
+
+    @classmethod
+    def get_variable_definition_in_parameters_block_not_allowed_to_refer_to_state_block(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Definition of variable \"" + variable_name + "\" in ``parameters`` block is not allowed to refer to variables defined in the ``state`` block."
+
+        return MessageCode.VARIABLE_DEFINITION_IN_PARAMETERS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK, message
+
+    @classmethod
+    def get_variable_definition_in_parameters_block_not_allowed_to_refer_to_internals_block(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Definition of variable \"" + variable_name + "\" in ``parameters`` block is not allowed to refer to variables defined in the ``internals`` block."
+
+        return MessageCode.VARIABLE_DEFINITION_IN_PARAMETERS_BLOCK_NOT_ALLOWED_TO_REFER_TO_INTERNALS_BLOCK, message
+
+    @classmethod
+    def get_variable_definition_in_internals_block_not_allowed_to_refer_to_state_block(cls, variable_name: str) -> Tuple[MessageCode, str]:
+        message = "Definition of variable \"" + variable_name + "\" in ``internals`` block is not allowed to refer to variables defined in the ``state`` block."
+
+        return MessageCode.VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK, message

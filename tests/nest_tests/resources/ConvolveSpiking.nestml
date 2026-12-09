@@ -1,10 +1,6 @@
-# input_ports.nestml
-# ##################
+# ConvolveSpiking - Test convolution with spiking input ports
+# ###########################################################
 #
-# Description
-# +++++++++++
-#
-# This test is used to test the declaration of both vectorized and non-vectorized input ports.
 #
 # Copyright statement
 # +++++++++++++++++++
@@ -26,22 +22,23 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 #
-model input_ports:
+model convolve_spiking_neuron:
     state:
-        bar pA = 0 pA
-        foo_spikes pA = 0 pA
-        my_spikes_ip pA = 0 pA
+        x real = 0.
+        y real = 0.
+
+    equations:
+        kernel K = delta(t)
+        x' = convolve(K, spikes_in) / 1 s
+
+        kernel K_ = (e / tau_syn) * t * exp(-t / tau_syn)
+        y' = convolve(K, spikes_in) / 1 s
+
+    parameters:
+        tau_syn ms = 2 ms
 
     input:
-        AMPA_spikes <- excitatory spike
-        GABA_spikes <- inhibitory spike
-        NMDA_spikes <- spike
-        foo[2] <- spike
-        my_spikes[3] <- excitatory spike
-        my_spikes2[3] <- inhibitory spike
-        I_stim pA <- continuous
+        spikes_in <- spike
 
     update:
-        bar += (NMDA_spikes + 2 * AMPA_spikes - 3 * GABA_spikes) * (1 pA*s)
-        foo_spikes += (foo[0] + 5.5 * foo[1]) * (1 pA*s)
-        my_spikes_ip += (my_spikes[0] + my_spikes[1] - my_spikes2[1]) * (1 pA*s)
+        integrate_odes()

@@ -25,7 +25,6 @@ import scipy as sp
 import os
 
 from pynestml.frontend.pynestml_frontend import generate_nest_target
-from pynestml.codegeneration.nest_tools import NESTTools
 
 
 class TestAssignmentToVariableWithSameNameAsUnit:
@@ -38,8 +37,6 @@ class TestAssignmentToVariableWithSameNameAsUnit:
         module_name = "nestmlmodule"
         suffix = "_nestml"
 
-        nest_version = NESTTools.detect_nest_version()
-
         nest.set_verbosity("M_ALL")
         generate_nest_target(input_path,
                              target_path=target_path,
@@ -50,7 +47,7 @@ class TestAssignmentToVariableWithSameNameAsUnit:
         nest.Install("nestmlmodule")
 
         nrn = nest.Create("CoCoAssignmentToUnitType_nestml")
-        np.testing.assert_allclose(nrn.V, .25)
+        np.testing.assert_allclose(nrn.V, 250E-12)    # 250 mV/F = 250E-12 mV/pF
         mm = nest.Create("multimeter")
 
         nest.SetStatus(mm, {"record_from": ["V"]})

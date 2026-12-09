@@ -40,8 +40,6 @@ from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestGapJunction:
     r"""Test code generation and perform simulations and numerical checks for gap junction support in linear and non-linear neuron models. aeif_cond_beta_neuron is included to test for a case where integrate_odes() is called with no arguments."""
 
@@ -88,7 +86,10 @@ class TestGapJunction:
                              params={"spike_times": pre_spike_times})
         pre_parrot = nest.Create("parrot_neuron")
         nest.Connect(pre_sg, pre_parrot)
-        nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999.})
+        try:
+            nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999.})
+        except BaseException:
+            nest.Connect(pre_parrot, pre_neuron, syn_spec={"weight": 999., "receptor_type": pre_neuron.get("receptor_types")["EXC_SPIKES"]})
 
         nest.Connect(pre_neuron,
                      post_neuron,

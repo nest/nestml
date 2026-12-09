@@ -1,12 +1,10 @@
-# CoCoInputPortWithRedundantTypes.nestml
-# ######################################
+# rng_synapse
+# ###########
 #
 # Description
 # +++++++++++
 #
-# This model is used to test if broken CoCos are identified correctly. Here, if each input port is defined uniquely, i.e., no redundant keywords are used.
-#
-# Positive case.
+# test RNG sampling in update block
 #
 # Copyright statement
 # +++++++++++++++++++
@@ -28,6 +26,18 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 #
-model CoCoInputPortWithRedundantTypes:
+model rng_synapse:
+    parameters:
+        w real = 1     # Synaptic weight
+
+    state:
+        foo real = 0
+
     input:
-        spikeInh <- inhibitory spike # no redundant keywords used, thus correct
+        pre_spikes <- spike
+
+    output:
+        spike
+
+    update:
+        foo = random_normal(0, 1)

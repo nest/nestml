@@ -29,8 +29,6 @@ from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestStaticSynapse:
     r"""
     Test basic functionality of static synapse types: noisy and static synapse.
@@ -76,7 +74,6 @@ class TestStaticSynapse:
 
         pre_neuron = nest.Create("parrot_neuron")
         post_neuron = nest.Create(neuron_model_name)
-
         nest.Connect(pre_sg, pre_neuron, "one_to_one")
         nest.Connect(pre_neuron, post_neuron, "all_to_all", syn_spec={"synapse_model": "syn_nestml_rec"})
 

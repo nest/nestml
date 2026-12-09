@@ -19,11 +19,12 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Union
 
 from copy import copy
 
 from pynestml.meta_model.ast_node import ASTNode
+from pynestml.meta_model.ast_parameter import ASTParameter
 from pynestml.symbol_table.scope import Scope
 from pynestml.symbols.type_symbol import TypeSymbol
 
@@ -43,7 +44,7 @@ class ASTVariable(ASTNode):
     """
 
     def __init__(self, name, differential_order=0, type_symbol: Optional[str] = None,
-                 vector_parameter: Optional[str] = None, is_homogeneous: bool = False, delay_parameter: Optional[str] = None, *args, **kwargs):
+                 vector_parameter: Optional[Union[str, ASTParameter]] = None, delay_parameter: Optional[str] = None, *args, **kwargs):
         r"""
         Standard constructor.
         :param name: the name of the variable
@@ -65,7 +66,6 @@ class ASTVariable(ASTNode):
         self.differential_order = differential_order
         self.type_symbol = type_symbol
         self.vector_parameter = vector_parameter
-        self.is_homogeneous = is_homogeneous
         self.delay_parameter = delay_parameter
 
     def clone(self):
@@ -104,9 +104,6 @@ class ASTVariable(ASTNode):
         """
         self.name = name
 
-    def get_is_homogeneous(self) -> bool:
-        return self.is_homogeneous
-
     def get_differential_order(self) -> int:
         r"""
         Returns the differential order of the variable.
@@ -134,6 +131,7 @@ class ASTVariable(ASTNode):
         """
         if self.get_differential_order() > 0:
             return self.get_name() + "'" * (self.get_differential_order() - 1)
+
         return self.get_name()
 
     def get_type_symbol(self) -> TypeSymbol:

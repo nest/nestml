@@ -525,7 +525,7 @@ class ASTKernelInformationCollectorVisitor(ASTVisitor):
 
     @classmethod
     def get_variable_names_to_ignore(cls):
-        return set(PredefinedVariables.get_variables().keys()).union({"v_comp"})
+        return set(PredefinedVariables.get_variables()).union({"v_comp"})
 
     def get_synapse_specific_internal_declarations(self, synapse_inline: ASTInlineExpression) -> defaultdict:
         synapse_variable_names = self.get_variable_names_of_synapse(
@@ -966,7 +966,7 @@ class ASTOnReceiveBlockVisitor(ASTVisitor):
 
     def visit_on_receive_block(self, node):
         self.inside_on_receive = True
-        if node.port_name in self.port_name:
+        if node.get_input_port_variable().get_name() in self.port_name:
             self.on_receive_block = node.clone()
 
     def endvisit_on_receive_block(self, node):

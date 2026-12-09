@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
           java-version: '11.0.x'
@@ -218,7 +218,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip pytest jupyterlab matplotlib pycodestyle scipy pandas
+          python -m pip install --upgrade pip pytest jupyterlab matplotlib pycodestyle scipy pandas nbconvert
           python -m pip install -r requirements.txt
 
       - name: Install Python dependencies
@@ -287,7 +287,7 @@ jobs:
           for fn in $ipynb_fns; do
               echo "Now running Jupyter notebook: ${fn}"
               cd `dirname ${fn}`
-              ipython3 ${fn}
+              jupyter nbconvert --to notebook --execute ${fn}
               if [ $? -ne 0 ]; then
                   echo "Error running Jupyter notebook: ${fn}"
                   rc=1

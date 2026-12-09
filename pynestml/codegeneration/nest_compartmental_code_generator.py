@@ -88,6 +88,7 @@ from pynestml.utils.model_parser import ModelParser
 from pynestml.utils.string_utils import removesuffix
 from pynestml.utils.synapse_processing import SynapseProcessing
 from pynestml.utils.syns_info_enricher import SynsInfoEnricher
+from pynestml.visitors.ast_parent_visitor import ASTParentVisitor
 from pynestml.utils.recs_info_enricher import RecsInfoEnricher
 from pynestml.utils.receptor_processing import ReceptorProcessing
 from pynestml.visitors.ast_random_number_generator_visitor import ASTRandomNumberGeneratorVisitor
@@ -111,7 +112,7 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
         - **path**: Path containing jinja templates used to generate code for NEST simulator.
         - **model_templates**: A list of the jinja templates or a relative path to a directory containing the templates related to the neuron model(s).
         - **module_templates**: A list of the jinja templates or a relative path to a directory containing the templates related to generating the NEST module.
-    - **nest_version**: A string identifying the version of NEST Simulator to generate code for. The string corresponds to the NEST Simulator git repository tag or git branch name, for instance, ``"v2.20.2"`` or ``"main"``. The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
+    - **nest_version**: A string identifying the version of NEST Simulator to generate code for. The string corresponds to the NEST Simulator git repository tag or git branch name, for instance, ``"v3.9"`` or ``"main"``. The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
     - **delay_variable**: A mapping identifying, for each synapse (the name of which is given as a key), the variable or parameter in the model that corresponds with the NEST ``Connection`` class delay property. (Optional.)
     - **weight_variable**: Like ``delay_variable``, but for synaptic weight.
     - **use_fastexp**: Use a bounded polynomial approximation for exponential propagators in generated compartmental mechanism updates. Default: ``False``. This can improve performance, but spike shape is not necessarily preserved; benchmark spike-time accuracy for the concrete model, for example see ``tests/nest_compartmental_tests/test__fastexp_spike_timing_sweep.py``.
@@ -454,8 +455,6 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
         else:
             self.update_symbol_table(synapse)
 
-        ASTUtils.update_blocktype_for_common_parameters(synapse)
-
         return spike_updates
 
     def create_ode_indict(self, neuron: ASTModel, parameters_block: ASTBlockWithVariables, kernel_buffers: Mapping[ASTKernel, ASTInputPort]):
@@ -586,6 +585,7 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
 
         assert len(neuron.get_equations_blocks()) <= 1, "Only one equations block supported for now"
         assert len(neuron.get_state_blocks()) <= 1, "Only one state block supported for now"
+        neuron.accept(ASTParentVisitor())
 
         equations_block = neuron.get_equations_blocks()[0]
 

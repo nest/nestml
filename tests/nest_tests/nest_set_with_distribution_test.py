@@ -48,14 +48,11 @@ class TestNestSetWithDistribution:
         input_path = [os.path.realpath(os.path.join(os.path.dirname(__file__), os.path.join(
             os.pardir, os.pardir, s))) for s in files]
         generate_nest_target(input_path=input_path,
-                             target_path="/tmp/nestml-jit",
-                             logging_level="INFO",
+                             logging_level="DEBUG",
                              module_name="nestmlmodule",
                              suffix="_nestml",
                              codegen_opts=codegen_opts)
 
-    @pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                        reason="This test does not support NEST 2")
     def test_nest_set_with_distribution(self):
         nest.ResetKernel()
         NESTTools.set_nest_verbosity("ALL")
