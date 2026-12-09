@@ -111,6 +111,7 @@ class NESTCodeGenerator(CodeGenerator):
     - **continuous_state_buffering_method**: Which method to use for buffering state variables between neuron and synapse pairs. When a synapse has a "continuous" input port, connected to a postsynaptic neuron, either the value is obtained taking the synaptic (dendritic, that is, synapse-soma) delay into account, requiring a buffer to store the value at each timepoint (``continuous_state_buffering_method = "continuous_time_buffer"``); or the value is obtained at the times of the somatic spikes of the postsynaptic neuron, ignoring the synaptic delay (``continuous_state_buffering_method == "post_spike_based"``). The former is more physically accurate but requires a large buffer and can require a long time to simulate. The latter ignores the dendritic delay but is much more computationally efficient.
     - **delay_variable**: A mapping identifying, for each synapse (the name of which is given as a key), the variable or parameter in the model that corresponds with the NEST ``Connection`` class delay property. (Optional.)
     - **weight_variable**: Like ``delay_variable``, but for synaptic weight. (Required.)
+    - **homogeneous_parameters**: A mapping identifying, for each synapse (the name of which is given as a key), the parameter (as a string) or parameters (as a list of strings) that are homogeneous, that is, shared between all connections (instances) of that synapse model. In NEST, homogeneous parameters are stored in the synapse's common properties and can only be set on the model as a whole (for instance, using ``CopyModel()`` or ``SetDefaults()``), not on individual connections. Example: ``{"stdp_synapse": ["tau_tr_pre", "tau_tr_post"]}``. (Optional.)
     - **axonal_delay_synapses**: A list of synapse model names (as given in the model file, without suffix) for which the generated NEST synapse stores separate axonal and dendritic delays (requires a NEST Simulator version that supports axonal delays, see https://github.com/nest/nest-simulator/pull/2989). Such synapses take the ``dendritic_delay`` and ``axonal_delay`` parameters *instead of* the total ``delay``. For synapses that are co-generated with a postsynaptic neuron model (see **neuron_synapse_pairs**), spike-timing dependent updates take both delays into account, and synaptic weights are retrospectively corrected whenever the axonal delay is at least as large as the dendritic delay. All other synapses use a single, purely dendritic ``delay``. Default: ``[]``.
     - **linear_time_invariant_spiking_input_ports**: A list of spiking input ports which can be treated as linear and time-invariant; this implies that, for the given port(s), the weight of all spikes received within a timestep can be added together, improving memory consumption and runtime performance. Use with caution; for example, this is not compatible with using a single input port for, depending on the sign of the weight of the spike event, processing both inhibitory vs. excitatory spikes.
     - **redirect_build_output**: An optional boolean key for redirecting the build output. Setting the key to ``True``, two files will be created for redirecting the ``stdout`` and the ``stderr`. The ``target_path`` will be used as the default location for creating the two files.
@@ -145,6 +146,7 @@ class NESTCodeGenerator(CodeGenerator):
         "continuous_state_buffering_method": "continuous_time_buffer",
         "delay_variable": {},
         "weight_variable": {},
+        "homogeneous_parameters": {},
         "axonal_delay_synapses": [],
         "linear_time_invariant_spiking_input_ports": []
     }
@@ -446,10 +448,32 @@ class NESTCodeGenerator(CodeGenerator):
 
         self.update_symbol_table(synapse)
 
-        ASTUtils.update_blocktype_for_common_parameters(synapse)
+        self._check_homogeneous_parameters_codegen_opt(synapse)
+        ASTUtils.update_blocktype_for_common_parameters(synapse, self._get_homogeneous_parameters(synapse))
         metadata[synapse.name]["spike_updates"] = spike_updates
         metadata[synapse.name]["pre_spike_updates"] = pre_spike_updates
         metadata[synapse.name]["post_spike_updates"] = post_spike_updates
+
+    def _get_homogeneous_parameters(self, synapse: ASTModel) -> List[str]:
+        r"""Get the names of the parameters that were specified as homogeneous for this synapse in the ``homogeneous_parameters`` code generator option."""
+        if not self.option_exists("homogeneous_parameters") or not self.get_option("homogeneous_parameters"):
+            return []
+
+        synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
+        homogeneous_parameters = self.get_option("homogeneous_parameters").get(synapse_name_stripped, [])
+        if isinstance(homogeneous_parameters, str):
+            homogeneous_parameters = [homogeneous_parameters]
+
+        return homogeneous_parameters
+
+    def _check_homogeneous_parameters_codegen_opt(self, synapse: ASTModel) -> None:
+        r"""Check that all parameters specified as homogeneous for this synapse in the ``homogeneous_parameters`` code generator option are parameters of the synapse."""
+        parameter_names = [sym.get_symbol_name() for sym in synapse.get_parameter_symbols()]
+        for homogeneous_parameter in self._get_homogeneous_parameters(synapse):
+            if homogeneous_parameter not in parameter_names:
+                code, message = Messages.get_homogeneous_parameter_not_found(variable_name=homogeneous_parameter)
+                Logger.log_message(synapse, code, message, synapse.get_source_position(), LoggingLevel.ERROR)
+                raise CodeGenerationException(message)
 
     def _check_weight_variable_codegen_opt(self, synapse: ASTModel) -> None:
         synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
@@ -458,14 +482,12 @@ class NESTCodeGenerator(CodeGenerator):
         if not (synapse_name_stripped in self.get_option("weight_variable").keys()):
             code, message = Messages.get_weight_variable_not_specified()
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
         if not ASTUtils.get_variable_by_name(synapse, self.get_option("weight_variable")[synapse_name_stripped]):
             code, message = Messages.get_weight_variable_not_found(variable_name=self.get_option("weight_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _check_delay_variable_codegen_opt(self, synapse: ASTModel) -> None:
         synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
@@ -473,8 +495,7 @@ class NESTCodeGenerator(CodeGenerator):
         if self.get_option("delay_variable") and not (synapse_name_stripped in self.get_option("delay_variable").keys() and ASTUtils.get_variable_by_name(synapse, self.get_option("delay_variable")[synapse_name_stripped])):
             code, message = Messages.get_delay_variable_not_found(variable_name=self.get_option("delay_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _get_model_namespace(self, astnode: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> Dict:
         namespace = {}
@@ -694,6 +715,9 @@ class NESTCodeGenerator(CodeGenerator):
             namespace["synapse_weight_variable"] = self.get_option("weight_variable")[synapse_name_stripped]
         else:
             namespace["synapse_weight_variable"] = ""
+
+        # homogeneous parameters (stored in the synapse common properties)
+        namespace["homogeneous_parameters"] = self._get_homogeneous_parameters(synapse)
 
         # axonal delays
         namespace["synapse_has_axonal_delay"] = synapse_name_stripped in self.get_option("axonal_delay_synapses")

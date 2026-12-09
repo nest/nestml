@@ -1,0 +1,47 @@
+# Homogeneous parameters vector size synapse
+# ##########################################
+#
+# Description
+# +++++++++++
+# A synapse in which a homogeneous parameter is used as the size of a vector.
+#
+# During code generation, the parameters ``w`` and ``N`` are marked as homogeneous using the ``homogeneous_parameters`` code generator option.
+#
+# Copyright statement
+# +++++++++++++++++++
+#
+# This file is part of NEST.
+#
+# Copyright (C) 2004 The NEST Initiative
+#
+# NEST is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 2 of the License, or
+# (at your option) any later version.
+#
+# NEST is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with NEST.  If not, see <http://www.gnu.org/licenses/>.
+#
+model homogeneous_vector_size_synapse:
+    state:
+        x[N] real = 1.
+
+    parameters:
+        w real = 1.
+        N integer = 3
+
+    input:
+        pre_spikes <- spike
+
+    output:
+        spike
+
+    onReceive(pre_spikes):
+        # increment the last element of the vector, which can only be accessed correctly if the vector has size N
+        x[N - 1] += 1
+        emit_spike(w * x[N - 1])

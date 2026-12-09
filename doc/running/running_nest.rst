@@ -438,6 +438,38 @@ the variable might be specified as:
                                  "weight_variable": {"my_synapse": "w"}})
 
 
+Homogeneous synaptic parameters
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+By default, each connection (synapse instance) in NEST stores its own copy of each parameter, so that parameter values can differ between connections ("heterogeneous" parameters). To save memory, parameters that have the same value for all connections of a given synapse model can instead be declared as homogeneous, using the code generator option ``homogeneous_parameters``. Homogeneous parameters are stored once, in the common properties of the synapse model. For example, given the following model:
+
+.. code:: nestml
+
+   model my_synapse:
+       parameters:
+           w real = 1.
+           tau_tr_pre ms = 20 ms
+           tau_tr_post ms = 20 ms
+
+the parameters ``tau_tr_pre`` and ``tau_tr_post`` can be made homogeneous as follows:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "homogeneous_parameters": {"my_synapse": ["tau_tr_pre", "tau_tr_post"]}})
+
+The keys of the dictionary are synapse model names (as given in the model file, without suffix); the values are either the name of a single parameter (as a string), or a list of parameter names.
+
+Homogeneous parameters can only be set for the synapse model as a whole, for instance using ``nest.CopyModel()`` or ``nest.SetDefaults()``, and not for individual connections (for instance, via the ``syn_spec`` in ``nest.Connect()``, or using ``nest.SetStatus()`` on a connection).
+
+Homogeneous parameters can be used in the same places as heterogeneous ones, with the following considerations:
+
+- Internals that depend on homogeneous parameters are recomputed whenever the synapse is updated, so changes made using ``nest.CopyModel()`` or ``nest.SetDefaults()`` take effect, including for connections that already exist.
+- Initial values of state variables are computed from the default values of the parameters, as given in the model. Changing a homogeneous parameter does not change the initial value of state variables that depend on it; this is the same as for heterogeneous parameters.
+- A homogeneous parameter can be used as the size of a vector (for instance, ``x[N] real = 0.``). Because existing connections cannot be resized, such a parameter can only be changed while no connections of that synapse model exist; for instance, using ``nest.CopyModel()`` before calling ``nest.Connect()``.
+
+
 Custom templates
 ~~~~~~~~~~~~~~~~
 

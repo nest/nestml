@@ -456,8 +456,6 @@ class SynapsePostNeuronTransformer(Transformer):
             new_synapse.accept(ASTParentVisitor())
             new_synapse.accept(ASTSymbolTableVisitor())
 
-            ASTUtils.update_blocktype_for_common_parameters(new_synapse)
-
         #
         #    add modified versions of neuron and synapse to list
         #

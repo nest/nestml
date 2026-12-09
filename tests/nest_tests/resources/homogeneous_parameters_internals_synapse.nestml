@@ -1,0 +1,51 @@
+# Homogeneous parameters internals synapse
+# ########################################
+#
+# Description
+# +++++++++++
+# A static synapse in which a homogeneous parameter is used to initialise an internal variable.
+#
+# The value of the internal is copied into the state variable ``b_last`` upon each spike, so that it can be checked from the test.
+#
+# During code generation, the parameters ``w`` and ``a`` are marked as homogeneous using the ``homogeneous_parameters`` code generator option.
+#
+# Copyright statement
+# +++++++++++++++++++
+#
+# This file is part of NEST.
+#
+# Copyright (C) 2004 The NEST Initiative
+#
+# NEST is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 2 of the License, or
+# (at your option) any later version.
+#
+# NEST is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with NEST.  If not, see <http://www.gnu.org/licenses/>.
+#
+model homogeneous_internals_synapse:
+    state:
+        b_last real = 0.
+
+    parameters:
+        w real = 1.
+        a real = 2.
+
+    internals:
+        b real = 3 * a
+
+    input:
+        pre_spikes <- spike
+
+    output:
+        spike
+
+    onReceive(pre_spikes):
+        b_last = b
+        emit_spike(w * b)

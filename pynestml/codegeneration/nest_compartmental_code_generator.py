@@ -455,8 +455,6 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
         else:
             self.update_symbol_table(synapse)
 
-        ASTUtils.update_blocktype_for_common_parameters(synapse)
-
         return spike_updates
 
     def create_ode_indict(self, neuron: ASTModel, parameters_block: ASTBlockWithVariables, kernel_buffers: Mapping[ASTKernel, ASTInputPort]):
