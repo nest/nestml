@@ -16,6 +16,8 @@
 # - :math:`\beta < 0`: phasic, latency and rebound-type behaviour.
 # - :math:`\beta > 0`: resonator, subthreshold-oscillation and inhibition-induced firing behaviour.
 #
+# Excitatory and inhibitory spikes arrive on two separate input ports, ``exc_spikes`` and ``inh_spikes``, which in NEST correspond to the receptor types ``EXC_SPIKES`` and ``INH_SPIKES`` (see the ``receptor_types`` entry in the status dictionary). Both ports expect positive weights: a spike with positive weight on ``inh_spikes`` produces a hyperpolarising (negative) current. This differs from the NEST built-in ``amat2_psc_exp``, which has a single input port that distinguishes excitatory from inhibitory spikes by the sign of the weight.
+#
 # References
 # ++++++++++
 #
@@ -73,10 +75,8 @@ model amat_neuron:
         V_th_alpha_1' = -V_th_alpha_1 / tau_1
         V_th_alpha_2' = -V_th_alpha_2 / tau_2
 
-        recordable inline I_syn_ex pA = (unit_psc * convolve(I_kernel_exc, exc_spikes))  # convolving the I_e exp exc kernel and convolved
-
-        recordable inline I_syn_in pA = (-unit_psc * convolve(I_kernel_inh, inh_spikes))   # convolving the I_e exp inh kernel and convolved
-
+        recordable inline I_syn_ex pA = unit_psc * convolve(I_kernel_exc, exc_spikes)     # excitatory synaptic current (>= 0 for positive weights)
+        recordable inline I_syn_in pA = -unit_psc * convolve(I_kernel_inh, inh_spikes)    # inhibitory synaptic current (<= 0 for positive weights on the ``inh_spikes`` port)
         recordable inline I_syn pA = I_syn_ex + I_syn_in  # calculating the total synaptic current
 
         # dV/dt, written once and reused below so the voltage-dependent threshold
@@ -111,13 +111,11 @@ model amat_neuron:
         tau_2 ms = 200 ms        # Decay time constant of long-timescale adaptive threshold (V_th_alpha_2)
         alpha_1 mV = 10 mV       # Amplitude of short time threshold adaptation (amount V_th_alpha_1 jumps by on each own spike) [3]
         alpha_2 mV = 0 mV        # Amplitude of long time threshold adaptation (amount V_th_alpha_2 jumps by on each own spike) [4]
-
         omega mV = -65 mV         # Resting spike threshold (absolute, not relative to E_L)
 
         # voltage-dependent threshold parameters
 
         tau_v ms = 5 ms          # Timescale of the voltage-dependency kernel :math:`K(s) = s*exp(-s/tau_V)` [4]
-
         beta 1/ms = 1 ms**-1     # Strength and sign of the voltage dependency of the threshold [4]
 
         I_e pA = 0 pA            # constant external input current
@@ -126,8 +124,8 @@ model amat_neuron:
         unit_psc pA = 1 pA        # Unitary postsynaptic current amplitude
 
     input:
-        exc_spikes <- excitatory spike  # Excitatory spike train received by the neuron
-        inh_spikes <- inhibitory spike  # Inhibitory spike train received by the neuron
+        exc_spikes <- spike    # Excitatory spike train received by the neuron. Connect with positive weights.
+        inh_spikes <- spike    # Inhibitory spike train received by the neuron. Connect with positive weights; the sign is inverted in ``I_syn_in``.
         I_stim pA <- continuous         # Externally injected current
 
     output:
