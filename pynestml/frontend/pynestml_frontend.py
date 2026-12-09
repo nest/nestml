@@ -213,7 +213,7 @@ def builder_from_target_name(target_name: str, options: Optional[Mapping[str, An
 
 def generate_target(input_path: Union[str, Sequence[str]], target_platform: str, target_path=None,
                     install_path: str = None, logging_level="ERROR", module_name=None, store_log=False, suffix="",
-                    dev=False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                    dev=False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the given target platform.
 
     Parameters
@@ -299,7 +299,7 @@ def configure_front_end(input_path: Union[str, Sequence[str]], target_platform: 
 def generate_nest_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                          install_path: Optional[str] = None, logging_level="ERROR",
                          module_name=None, store_log: bool = False, suffix: str = "",
-                         dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                         dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for NEST Simulator.
 
     Note that for an alternative code generation function that will create temporary paths for the generated code, which is especially useful in a Jupyter notebook where the same cell (that invokes the code generation) may be run over and over again, please see :python:`pynestml.codegeneration.nest_code_generator_utils.NESTCodeGeneratorUtils.generate_code_for()`.
@@ -337,7 +337,7 @@ def generate_nest_target(input_path: Union[str, Sequence[str]], target_path: Opt
 
 def generate_python_standalone_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                                       logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                                      suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                                      suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the standalone Python target.
 
     Parameters
@@ -371,7 +371,7 @@ def generate_python_standalone_target(input_path: Union[str, Sequence[str]], tar
 
 def generate_genn_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                          logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                         suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                         suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the GeNN target.
 
     Parameters
@@ -406,7 +406,7 @@ def generate_genn_target(input_path: Union[str, Sequence[str]], target_path: Opt
 def generate_spinnaker_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                               install_path: Optional[str] = None,
                               logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                              suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                              suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the SpiNNaker target.
 
     Parameters
@@ -447,7 +447,7 @@ def generate_spinnaker_target(input_path: Union[str, Sequence[str]], target_path
 def generate_nest_compartmental_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                                        install_path: Optional[str] = None, logging_level="ERROR",
                                        module_name=None, store_log: bool = False, suffix: str = "",
-                                       dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                                       dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build compartmental model code for NEST Simulator.
 
     Parameters
@@ -483,7 +483,7 @@ def generate_nest_compartmental_target(input_path: Union[str, Sequence[str]], ta
 
 def generate_nest_gpu_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                              logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                             suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                             suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the NEST-GPU target.
     Parameters
     ----------
