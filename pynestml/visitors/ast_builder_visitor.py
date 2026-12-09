@@ -539,11 +539,7 @@ class ASTBuilderVisitor(PyNestMLParserVisitor):
 
     def visitAnyDecorator(self, ctx):
         from pynestml.generated.PyNestMLLexer import PyNestMLLexer
-        if ctx.getToken(PyNestMLLexer.DECORATOR_HETEROGENEOUS, 0) is not None:
-            return PyNestMLLexer.DECORATOR_HETEROGENEOUS
-        elif ctx.getToken(PyNestMLLexer.DECORATOR_HOMOGENEOUS, 0) is not None:
-            return PyNestMLLexer.DECORATOR_HOMOGENEOUS
-        elif ctx.getToken(PyNestMLLexer.AT, 0) is not None:
+        if ctx.getToken(PyNestMLLexer.AT, 0) is not None:
             namespaceDecoratorNamespace = self.visit(ctx.namespaceDecoratorNamespace()) if ctx.namespaceDecoratorNamespace() is not None else None
             namespaceDecoratorName = self.visit(ctx.namespaceDecoratorName()) if ctx.namespaceDecoratorName() is not None else None
             return ASTNodeFactory.create_ast_namespace_decorator(namespaceDecoratorNamespace, namespaceDecoratorName, source_position=create_source_pos(ctx))

@@ -48,8 +48,6 @@ lexer grammar PyNestMLLexer;
 
   /**
    * Symbols and literals are parsed first
-   *
-   * Decorator (@) keywords are defined with their @-symbol in front, because otherwise they would preclude the user from defining variables with the same name as a decorator keyword. (Rules are matched in the order in which they appear.)
    */
 
   INTEGER_KEYWORD : 'integer';
@@ -86,9 +84,6 @@ lexer grammar PyNestMLLexer;
   ON_RECEIVE_KEYWORD : 'onReceive';
   ON_CONDITION_KEYWORD : 'onCondition';
   SPIKE_KEYWORD : 'spike';
-
-  DECORATOR_HOMOGENEOUS : '@homogeneous';
-  DECORATOR_HETEROGENEOUS : '@heterogeneous';
 
   AT : '@';
   ELLIPSIS : '...';
