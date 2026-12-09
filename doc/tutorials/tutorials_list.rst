@@ -5,7 +5,7 @@ Creating neuron models
 
   Learn how to write the Izhikevich spiking neuron model.
 
-* :doc:`AMAT tutorial </tutorials/amat_model/nestml_amat_neuron_model>`
+* :doc:`AMAT tutorial </tutorials/amat_model/nestml_amat_neuron_tutorial>`
 
   Learn how to write the versatile and numerically efficient AMAT spiking neuron model.
 

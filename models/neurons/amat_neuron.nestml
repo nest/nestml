@@ -10,6 +10,12 @@
 #
 #   2. V_th_v: a new term driven continuously by dV/dt (NOT by spikes). It is the convolution of dV/dt with an alpha-function kernel :math:`K(s) = s \cdot exp(-s / tau_V)`, scaled by :math:`\beta`. This convolution is implemented exactly as a pair of coupled linear ODEs (V_th_v, V_th_v_aux), derived via the Laplace-transform/alpha-kernel decomposition described in Yamauchi et al. (2011).
 #
+# The sign of :math:`\beta` determines the qualitative effect of the voltage-dependent term [4]_:
+#
+# - :math:`\beta = 0`: V_th_v stays at 0, and the model is identical to the original mat2_psc_exp.
+# - :math:`\beta < 0`: phasic, latency and rebound-type behaviour.
+# - :math:`\beta > 0`: resonator, subthreshold-oscillation and inhibition-induced firing behaviour.
+#
 # References
 # ++++++++++
 #
@@ -43,15 +49,18 @@
 #
 model amat_neuron:
     state:
-        # spike-history threshold (oringal MAT neuronal model)
+        # spike-history threshold (original MAT neuronal model)
+
         V_th_alpha_1 mV = 0 mV        # Short-timescale component of the spike-history threshold, theta_1(t) in the paper.
         V_th_alpha_2 mV = 0 mV        # Long-timescale component of the spike-history threshold, theta_2(t) in the paper.
 
         # voltage-dependent threshold (AMAT extension)
+
         V_th_v mV = 0 mV              # Voltage-dependent threshold component, theta_V(t) in the paper. Driven continuously by dV/dt, never jumps at a spike.
         V_th_v_aux mV/ms = 0 mV/ms    # Auxiliary variable :math:`w = dV_th_v/dt + V_th_v/tau_V`. Needed because the alpha-kernel convolution defining V_th_v is mathematically a *second*-order ODE; introducing w splits it into two coupled *first*-order ODEs, which is what the simulator can actually integrate.
 
         # membrane potential and refractory timer
+
         V_m mV = E_L        # Membrane potential, absolute (not relative to E_L). Not reset on spike -- only the threshold moves.
         refr_t ms = 0 ms    # Countdown timer for the absolute refractory period. Counts down from refr_T to 0 after each spike.
 
@@ -88,6 +97,7 @@ model amat_neuron:
 
     parameters:
         # membrane parameters
+
         tau_m ms = 10 ms         # Membrane time constant
         C_m pF = 200 pF          # Capacitance of the membrane
         refr_T ms = 2 ms         # Duration of absolute refractory period
@@ -96,6 +106,7 @@ model amat_neuron:
         tau_syn_inh ms = 3 ms    # Time constant of postsynaptic inhibitory currents
 
         # spike-history threshold parameters
+
         tau_1 ms = 10 ms         # Decay time constant of short-timescale adaptive threshold (V_th_alpha_1)
         tau_2 ms = 200 ms        # Decay time constant of long-timescale adaptive threshold (V_th_alpha_2)
         alpha_1 mV = 10 mV       # Amplitude of short time threshold adaptation (amount V_th_alpha_1 jumps by on each own spike) [3]
@@ -104,12 +115,10 @@ model amat_neuron:
         omega mV = -65 mV         # Resting spike threshold (absolute, not relative to E_L)
 
         # voltage-dependent threshold parameters
+
         tau_v ms = 5 ms          # Timescale of the voltage-dependency kernel :math:`K(s) = s*exp(-s/tau_V)` [4]
 
-        beta 1/ms = 1 ms**-1     # Strength and sign of voltage dependency
-                                 # - beta = 0  -> V_th_v stays at 0, model is identical to the original mat2_psc_exp.
-                                 # - beta < 0  -> phasic / rebound-type behaviour.
-                                 # - beta > 0  -> resonator / subthreshold-oscillation type behaviour.
+        beta 1/ms = 1 ms**-1     # Strength and sign of the voltage dependency of the threshold [4]
 
         I_e pA = 0 pA            # constant external input current
 
