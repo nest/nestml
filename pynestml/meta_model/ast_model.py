@@ -399,6 +399,20 @@ class ASTModel(ASTNode):
 
         return ret
 
+    def get_state_invariants(self):
+        """
+        Returns a list of all invariants of all state variables.
+        :return: a list of rhs representing invariants
+        :rtype: list(ASTExpression)
+        """
+        ret = list()
+        for block in self.get_state_blocks():
+            for decl in block.get_declarations():
+                if decl.has_invariant():
+                    ret.append(decl.get_invariant())
+
+        return ret
+
     def get_parameter_variables(self) -> List[ASTVariable]:
         """
         Returns a list of all parameter variables.
