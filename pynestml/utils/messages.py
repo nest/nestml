@@ -164,6 +164,7 @@ class MessageCode(Enum):
     VARIABLE_DEFINITION_IN_PARAMETERS_BLOCK_NOT_ALLOWED_TO_REFER_TO_INTERNALS_BLOCK = 137
     VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK = 138
     HOMOGENEOUS_PARAMETER_NOT_FOUND = 139
+    NEST_T_SPIKE_VARIABLE = 140
 
 
 class Messages:
@@ -1205,6 +1206,11 @@ class Messages:
     def get_nest_random_functions_legally_used(cls, name: str) -> Tuple[MessageCode, str]:
         message = "When generating code for NEST Simulator, the function \"" + name + "\" can only be used in the update, onReceive, or onCondition blocks."
         return MessageCode.NEST_RANDOM_FUNCTIONS_LEGALLY_USED, message
+
+    @classmethod
+    def get_nest_t_spike_variable(cls, name: str) -> Tuple[MessageCode, str]:
+        message = "When generating code for NEST Simulator, variables in neuron models may not be named \"" + name + "\", as this name is reserved by NEST (it holds the time of the last spike emitted by a neuron). Please rename the variable."
+        return MessageCode.NEST_T_SPIKE_VARIABLE, message
 
     @classmethod
     def get_continuous_output_port_cannot_have_attributes(cls) -> Tuple[MessageCode, str]:
