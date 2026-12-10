@@ -46,6 +46,31 @@ Conductance based exponential integrate-and-fire neuron model
 Source file: `aeif_psc_alpha_neuron.nestml <https://www.github.com/nest/nestml/blob/main/models/neurons/aeif_psc_alpha_neuron.nestml>`_
 
 
+:doc:`amat_neuron <amat_neuron>`
+--------------------------------
+
+Non-resetting leaky integrate-and-fire neuron with exponential PSCs and a multi-timescale adaptive threshold augmented with a voltage-dependency term
+
+Source file: `amat_neuron.nestml <https://www.github.com/nest/nestml/blob/main/models/neurons/amat_neuron.nestml>`_
+
+.. list-table::
+
+   * - .. figure:: https://raw.githubusercontent.com/nest/nestml/main/doc/models_library/nestml_psp_[amat_neuron_nestml]_small.png
+          :alt: amat_neuron
+
+          Post-synaptic potential
+
+     - .. figure:: https://raw.githubusercontent.com/nest/nestml/main/doc/models_library/nestml_current_pulse_response_[amat_neuron_nestml]_small.png
+          :alt: amat_neuron
+
+          Step current response
+
+     - .. figure:: https://raw.githubusercontent.com/nest/nestml/main/doc/models_library/nestml_fI_curve_[amat_neuron_nestml]_small.png
+          :alt: amat_neuron
+
+          Firing rate vs. current
+
+
 :doc:`hh_cond_exp_destexhe_neuron <hh_cond_exp_destexhe_neuron>`
 ----------------------------------------------------------------
 

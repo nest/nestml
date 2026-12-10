@@ -3,7 +3,11 @@ Creating neuron models
 
 * :doc:`Adding refractoriness to the Izhikevich neuron model </tutorials/izhikevich/nestml_izhikevich_tutorial>`
 
-  Learn about the versatile Izhikevich neuron model, and how to endow it with an absolute refractory period.
+  Learn how to write the Izhikevich spiking neuron model.
+
+* :doc:`AMAT tutorial </tutorials/amat_model/nestml_amat_neuron_tutorial>`
+
+  Learn how to write the versatile and numerically efficient AMAT spiking neuron model.
 
 * :doc:`Spike-frequency adaptation </tutorials/spike_frequency_adaptation/nestml_spike_frequency_adaptation_tutorial>`
 
