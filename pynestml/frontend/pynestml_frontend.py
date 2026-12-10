@@ -86,10 +86,23 @@ def transformers_from_target_name(target_name: str, options: Optional[Mapping[st
         transformers.append(transformer)
 
     if target_name.upper() not in ["NEST_COMPARTMENTAL"]:
-        # InlineExpressionExpansionTransformer
         from pynestml.transformers.inline_expression_expansion_transformer import InlineExpressionExpansionTransformer
+
         transformer = InlineExpressionExpansionTransformer()
         transformers.append(transformer)
+
+    if target_name.upper() in ["NEST", "NEST_COMPARTMENTAL"]:
+        from pynestml.transformers.illegal_variable_name_transformer import IllegalVariableNameTransformer
+
+        transformer = IllegalVariableNameTransformer({"forbidden_names": ["thread", "model", "model_id", "global_id", "vp", "element_type", "frozen", "node_uses_wfr", "thread_local_id", "thread"]})    # these are attributes of NEST base class Node
+        transformers.append(transformer)
+
+        transformer = IllegalVariableNameTransformer({"forbidden_names": ["Ca", "tau_Ca", "beta_Ca", "clear"]})    # these are attributes of NEST class StructuralPlasticityNode
+        transformers.append(transformer)
+
+        if options.get("neuron_parent_class", "ArchivingNode") == "ArchivingNode":
+            transformer = IllegalVariableNameTransformer({"forbidden_names": ["t_spike", "tau_minus", "tau_minus_triplet", "post_trace", "archiver_length"]})    # these are attributes of NEST class ArchivingNode
+            transformers.append(transformer)
 
     if target_name.upper() in ["NEST"]:
         # co-generate neuron and synapse
