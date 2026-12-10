@@ -213,7 +213,7 @@ def builder_from_target_name(target_name: str, options: Optional[Mapping[str, An
 
 def generate_target(input_path: Union[str, Sequence[str]], target_platform: str, target_path=None,
                     install_path: str = None, logging_level="ERROR", module_name=None, store_log=False, suffix="",
-                    dev=False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                    dev=False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the given target platform.
 
     Parameters
@@ -299,7 +299,7 @@ def configure_front_end(input_path: Union[str, Sequence[str]], target_platform: 
 def generate_nest_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                          install_path: Optional[str] = None, logging_level="ERROR",
                          module_name=None, store_log: bool = False, suffix: str = "",
-                         dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                         dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for NEST Simulator.
 
     Note that for an alternative code generation function that will create temporary paths for the generated code, which is especially useful in a Jupyter notebook where the same cell (that invokes the code generation) may be run over and over again, please see :python:`pynestml.codegeneration.nest_code_generator_utils.NESTCodeGeneratorUtils.generate_code_for()`.
@@ -324,15 +324,20 @@ def generate_nest_target(input_path: Union[str, Sequence[str]], target_path: Opt
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
-    generate_target(input_path, target_platform="NEST", target_path=target_path, logging_level=logging_level,
-                    module_name=module_name, store_log=store_log, suffix=suffix, install_path=install_path,
-                    dev=dev, codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="NEST", target_path=target_path, logging_level=logging_level,
+                           module_name=module_name, store_log=store_log, suffix=suffix, install_path=install_path,
+                           dev=dev, codegen_opts=codegen_opts)
 
 
 def generate_python_standalone_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                                       logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                                      suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                                      suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the standalone Python target.
 
     Parameters
@@ -353,15 +358,20 @@ def generate_python_standalone_target(input_path: Union[str, Sequence[str]], tar
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
-    generate_target(input_path, target_platform="python_standalone", target_path=target_path,
-                    logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
-                    codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="python_standalone", target_path=target_path,
+                           logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
+                           codegen_opts=codegen_opts)
 
 
 def generate_genn_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                          logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                         suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                         suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the GeNN target.
 
     Parameters
@@ -382,16 +392,21 @@ def generate_genn_target(input_path: Union[str, Sequence[str]], target_path: Opt
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
-    generate_target(input_path, target_platform="GeNN", target_path=target_path,
-                    logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
-                    codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="GeNN", target_path=target_path,
+                           logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
+                           codegen_opts=codegen_opts)
 
 
 def generate_spinnaker_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                               install_path: Optional[str] = None,
                               logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                              suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                              suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the SpiNNaker target.
 
     Parameters
@@ -412,22 +427,27 @@ def generate_spinnaker_target(input_path: Union[str, Sequence[str]], target_path
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
 
     # removed module_name from generate_spinnaker_target() arguments because it is not directly needed for the Jinja templates at the end of the pipeline
     # but still added to generate_target() to surpress following log: [5,GLOBAL, INFO]: No module name specified; the generated module will be named "nestmlmodule"
 
-    generate_target(input_path, target_platform="spinnaker", target_path=target_path,
-                    install_path=install_path,
-                    logging_level=logging_level, module_name="nestmlmodule", store_log=store_log, suffix=suffix,
-                    dev=dev,
-                    codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="spinnaker", target_path=target_path,
+                           install_path=install_path,
+                           logging_level=logging_level, module_name="nestmlmodule", store_log=store_log, suffix=suffix,
+                           dev=dev,
+                           codegen_opts=codegen_opts)
 
 
 def generate_nest_compartmental_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                                        install_path: Optional[str] = None, logging_level="ERROR",
                                        module_name=None, store_log: bool = False, suffix: str = "",
-                                       dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                                       dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build compartmental model code for NEST Simulator.
 
     Parameters
@@ -450,15 +470,20 @@ def generate_nest_compartmental_target(input_path: Union[str, Sequence[str]], ta
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
-    generate_target(input_path, target_platform="NEST_compartmental", target_path=target_path,
-                    logging_level=logging_level, module_name=module_name, store_log=store_log,
-                    suffix=suffix, install_path=install_path, dev=dev, codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="NEST_compartmental", target_path=target_path,
+                           logging_level=logging_level, module_name=module_name, store_log=store_log,
+                           suffix=suffix, install_path=install_path, dev=dev, codegen_opts=codegen_opts)
 
 
 def generate_nest_gpu_target(input_path: Union[str, Sequence[str]], target_path: Optional[str] = None,
                              logging_level="ERROR", module_name: str = "nestmlmodule", store_log: bool = False,
-                             suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None):
+                             suffix: str = "", dev: bool = False, codegen_opts: Optional[Mapping[str, Any]] = None) -> bool:
     r"""Generate and build code for the NEST-GPU target.
     Parameters
     ----------
@@ -480,10 +505,15 @@ def generate_nest_gpu_target(input_path: Union[str, Sequence[str]], target_path:
         Enable development mode: code generation is attempted even for models that contain errors, and extra information is rendered in the generated code.
     codegen_opts : Optional[Mapping[str, Any]]
         A dictionary containing additional options for the target code generator.
+
+    Return
+    ------
+    errors_occurred
+        Flag indicating whether errors occurred during processing. False if processing was successful; True if errors occurred in any of the models.
     """
-    generate_target(input_path, target_platform="nest_gpu", target_path=target_path,
-                    logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
-                    codegen_opts=codegen_opts)
+    return generate_target(input_path, target_platform="nest_gpu", target_path=target_path,
+                           logging_level=logging_level, store_log=store_log, suffix=suffix, dev=dev,
+                           codegen_opts=codegen_opts)
 
 
 def main() -> int:
