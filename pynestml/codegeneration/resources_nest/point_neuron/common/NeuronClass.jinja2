@@ -59,9 +59,6 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 #include "kernel_manager.h"
 #include "nest_impl.h"
 #include "universal_data_logger_impl.h"
-{%- if neuron_supports_axonal_delay_corrections %}
-#include "axonal_delay_archiving_node_impl.h"
-{%- endif %}
 
 {%- if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3))) %}
 // Includes from sli:
@@ -632,7 +629,7 @@ void {{ neuronName }}::calibrate()
   B_.logger_.init();
 {%- if neuron_supports_axonal_delay_corrections %}
 
-  // allocate the buffer for retrospective weight corrections in case of incoming synapses with predominantly axonal delays
+  // allocate the buffer for retrospective weight corrections in case of incoming synapses with predominantly axonal delays; this also registers the neuron with the NEST kernel, which retires expired correction entries after each update step
   nest::AxonalDelayArchivingNode::pre_run_hook_();
 {%- endif %}
 
@@ -1100,18 +1097,6 @@ std::cout << "[neuron " << this << "] Writing history at time " << nest::Time(ne
       {{ printer.print(state_var) }}{% if not loop.last %}, {% endif %}
 {%-     endfor %}
     );
-{%- endif %}
-{%- if neuron_supports_axonal_delay_corrections %}
-
-    // incoming spikes that could have been corrected until the end of this timestep can no longer be corrected
-{%-     if use_gap_junctions %}
-    if ( not called_from_wfr_update )
-    {
-      clear_expired_correction_entries_stdp_ax_delay_( lag );
-    }
-{%-     else %}
-    clear_expired_correction_entries_stdp_ax_delay_( lag );
-{%-     endif %}
 {%- endif %}
   }
 

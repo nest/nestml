@@ -1184,7 +1184,7 @@ void get_entry_from_continuous_variable_history(double t,
   **/
   void correct_weight_stdp_ax_delay( const size_t tid,
     CorrectionEntrySTDPAxDelay& entry,
-    const double t_spike_critical_interval_end,
+    const Time& t_spike_critical_interval_end,
     const double t_post_spike,
     const CommonPropertiesType& cp );
 {%- endif %}
@@ -1950,7 +1950,7 @@ template < typename targetidentifierT >
 void
 {{synapseName}}< targetidentifierT >::correct_weight_stdp_ax_delay( const size_t tid,
   CorrectionEntrySTDPAxDelay& entry,
-  const double t_spike_critical_interval_end,
+  const Time& t_spike_critical_interval_end,
   const double t_post_spike,
   const CommonPropertiesType& cp )
 {
@@ -1958,7 +1958,7 @@ void
   const double __post_delay = get_dendritic_delay_() - get_axonal_delay_();    // see send()
 
   // time of the presynaptic spike that needs to be corrected
-  const double t_spike = t_spike_critical_interval_end + __post_delay;
+  const double t_spike = t_spike_critical_interval_end.get_ms() + __post_delay;
 
 #ifdef DEBUG
   std::cout << "[synapse " << this << "] {{ synapseName }}::correct_weight_stdp_ax_delay(): correcting pre spike at t = " << t_spike << " for post spike at t = " << t_post_spike << std::endl;
