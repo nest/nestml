@@ -836,13 +836,14 @@ class NESTCodeGenerator(CodeGenerator):
 
             namespace["propagators"] = metadata[neuron.name]["analytic_solver"]["propagators"]
 
+            # propagators are only recomputed when parameters change, unless they depend on quantities that change during the simulation: state variables, or continuous-time input ports (whose value changes in every timestep)
             namespace["propagators_are_state_dependent"] = False
+            time_dependent_names = [var_sym.get_symbol_name() for var_sym in neuron.get_state_symbols()] + neuron.get_continuous_input_port_names()
             for prop_name, prop_expr in namespace["propagators"].items():
                 prop_expr_ast = ModelParser.parse_expression(prop_expr)
 
-                for var_sym in neuron.get_state_symbols():
-                    if var_sym.get_symbol_name() in [var.get_name() for var in prop_expr_ast.get_variables()]:
-                        namespace["propagators_are_state_dependent"] = True
+                if any(var.get_name() in time_dependent_names for var in prop_expr_ast.get_variables()):
+                    namespace["propagators_are_state_dependent"] = True
 
         # convert variables from ASTVariable instances to strings
         _names = self.non_equations_state_variables[neuron.get_name()]
