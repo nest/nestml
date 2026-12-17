@@ -21,7 +21,6 @@
 
 import numpy as np
 import os
-import pytest
 import unittest
 
 # try to import matplotlib; set the result in the flag TEST_PLOTS
@@ -55,8 +54,6 @@ class NoisySynapseTest(unittest.TestCase):
                              suffix="_nestml",
                              codegen_opts={"weight_variable": {"noisy_synapse": "w"}})
 
-    @pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                        reason="This test does not support NEST 2")
     def test_noisy_noisy_synapse_synapse(self):
 
         fname_snip = "noisy_synapse_test"
@@ -112,9 +109,6 @@ class NoisySynapseTest(unittest.TestCase):
         nest.Connect(mm, post_neuron)
         nest.Connect(pre_neuron, spikedet_pre)
 
-        # get noisy_synapse synapse and weight before protocol
-        syn = nest.GetConnections(source=pre_neuron, synapse_model="noisy_synapse_nestml_rec")
-
         n_steps = int(np.ceil(sim_time / resolution)) + 1
         t = 0.
         t_hist = []
@@ -123,6 +117,7 @@ class NoisySynapseTest(unittest.TestCase):
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            syn = nest.GetConnections(source=pre_neuron, synapse_model="noisy_synapse_nestml_rec")    # Simulate() may invalidate existing SynapseCollections
             w_hist.append(nest.GetStatus(syn)[0]["w"])
 
         # plot

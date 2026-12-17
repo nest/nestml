@@ -19,9 +19,12 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
+import math
 import os
+import sys
 import pytest
 
+from pynestml.codegeneration.printers.constant_printer import ConstantPrinter
 from pynestml.codegeneration.printers.nestml_printer import NESTMLPrinter
 from pynestml.symbol_table.symbol_table import SymbolTable
 from pynestml.symbols.predefined_functions import PredefinedFunctions
@@ -68,6 +71,14 @@ class TestNESTMLPrinter:
     def test_block_with_variables_without_comments(self):
         block = "state:\n" \
                 "    r real = 0\n"
+        model = ModelParser.parse_block_with_variables(block)
+        model_printer = NESTMLPrinter()
+        assert block == model_printer.print(model)
+
+    def test_block_with_variables_with_decorators(self):
+        block = "parameters:\n" \
+                "    a real = 0 @nest::delay\n" \
+                "    b real = 0 @mechanism::channel\n"
         model = ModelParser.parse_block_with_variables(block)
         model_printer = NESTMLPrinter()
         assert block == model_printer.print(model)
@@ -253,3 +264,35 @@ class TestNESTMLPrinter:
             model = ModelParser.parse_unary_operator(op)
             model_printer = NESTMLPrinter()
             assert op == model_printer.print(model)
+
+    @pytest.mark.parametrize("value", [0.1,
+                                       1. / 3.,
+                                       math.pi,
+                                       1E-6,
+                                       0.1 + 0.2,
+                                       1. + sys.float_info.epsilon,
+                                       123456789.123456789,
+                                       6.02214076E23,
+                                       1E16,
+                                       1.,
+                                       100.,
+                                       sys.float_info.min,    # smallest normal double
+                                       5E-324,    # smallest subnormal double
+                                       sys.float_info.max])
+    def test_float_constant_round_trip(self, value: float):
+        r"""Test that floating-point constants keep their full precision in a round trip from Python to NESTML and back"""
+        model_printer = NESTMLPrinter()
+
+        # Python float -> NESTML source text
+        printed = ConstantPrinter().print_constant(value)
+
+        # NESTML source text -> AST
+        expr = ModelParser.parse_simple_expression(printed)
+        assert expr.is_numeric_literal()
+        assert isinstance(expr.get_numeric_literal(), float)
+        assert expr.get_numeric_literal() == value
+
+        # AST -> NESTML source text -> AST
+        reprinted = model_printer.print(expr)
+        assert reprinted == printed
+        assert ModelParser.parse_simple_expression(reprinted).get_numeric_literal() == value

@@ -29,8 +29,6 @@ from pynestml.frontend.pynestml_frontend import generate_nest_target
 from pynestml.codegeneration.nest_tools import NESTTools
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestSynapseDelayGetSet:
     """Check that we can get and set the delay parameter of a synapse"""
 
@@ -135,10 +133,12 @@ class TestSynapseDelayGetSet:
         syn = nest.GetConnections(nrn, nrn)
         assert len(syn) == 1
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)    # Simulate() may invalidate existing SynapseCollections
         np.testing.assert_allclose(syn[0].get("delay"), 42.)
         np.testing.assert_allclose(syn[0].get("x"), 42.)
         syn.delay = 21.
         nest.Simulate(100.)
+        syn = nest.GetConnections(nrn, nrn)
         np.testing.assert_allclose(syn[0].get("delay"), 21.)
         np.testing.assert_allclose(syn[0].get("x"), 21.)
 

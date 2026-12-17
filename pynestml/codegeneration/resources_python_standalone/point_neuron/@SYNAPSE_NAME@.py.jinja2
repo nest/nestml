@@ -131,11 +131,8 @@ class Synapse_{{ astnode.name }}(Synapse):
 {%- filter indent(4, True) %}
 {%- for variable_symbol in synapse.get_parameter_symbols() %}
 {%-     set variable = utils.get_parameter_variable_by_name(astnode, variable_symbol.get_symbol_name()) %}
-{%-     set isHomogeneous = PyNestMLLexer["DECORATOR_HOMOGENEOUS"] in variable_symbol.get_decorators() %}
-{%-     if not isHomogeneous %}
-{%-         if variable.get_name() != nest_codegen_opt_delay_variable %}
-{%-             include "directives_py/MemberInitialization.jinja2" %}
-{%-         endif %}
+{%-     if variable.get_name() != nest_codegen_opt_delay_variable %}
+{%-         include "directives_py/MemberInitialization.jinja2" %}
 {%-     endif %}
 {%- endfor %}
 {%- endfilter %}

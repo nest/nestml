@@ -77,7 +77,7 @@ class ASTInlineExpression(ASTNode):
             expression_dup = self.expression.clone()
         decorators_dup = None
         if self.decorators:
-            decorators_dup = [dec.clone() if isinstance(dec, ASTNamespaceDecorator) else str(dec) for dec in
+            decorators_dup = [dec.clone() if isinstance(dec, ASTNamespaceDecorator) else dec for dec in
                               self.decorators]
         dup = ASTInlineExpression(is_recordable=self.is_recordable,
                                   variable_name=self.variable_name,

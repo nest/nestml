@@ -53,8 +53,6 @@ class TestNestSetWithDistribution:
                              suffix="_nestml",
                              codegen_opts=codegen_opts)
 
-    @pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                        reason="This test does not support NEST 2")
     def test_nest_set_with_distribution(self):
         nest.ResetKernel()
         NESTTools.set_nest_verbosity("ALL")
@@ -68,7 +66,7 @@ class TestNestSetWithDistribution:
         assert len(np.unique(neur.V_reset)) > 1
 
         nest.Connect(neur, neur, syn_spec={"synapse_model": "stdp_synapse_nestml__with_iaf_psc_exp_neuron_nestml",
-                                           "weight": nest.random.normal(0., 1.),    # test setting a state variable
+                                           "weight": nest.random.uniform(0., 1.),    # test setting a state variable (must satisfy the constraint w >= 0)
                                            "alpha": nest.random.uniform(0., 1.)})    # test setting a parameter
         syn = nest.GetConnections(source=neur)
 

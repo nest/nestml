@@ -30,7 +30,6 @@ from pynestml.codegeneration.printers.ast_printer import ASTPrinter
 from pynestml.codegeneration.printers.cpp_variable_printer import CppVariablePrinter
 from pynestml.codegeneration.printers.nestml_simple_expression_printer_units_as_factors import NESTMLSimpleExpressionPrinterUnitsAsFactors
 from pynestml.frontend.frontend_configuration import FrontendConfiguration
-from pynestml.generated.PyNestMLLexer import PyNestMLLexer
 from pynestml.meta_model.ast_assignment import ASTAssignment
 from pynestml.meta_model.ast_else_clause import ASTElseClause
 from pynestml.meta_model.ast_stmts_body import ASTStmtsBody
@@ -616,7 +615,7 @@ class ASTUtils:
                 return
 
             if not suffix in var.get_name() \
-               and var.get_name() not in PredefinedVariables.get_variables().keys() \
+               and var.get_name() not in PredefinedVariables.get_variables() \
                and (var_name is None or var.get_name() == var_name):
                 symbol = scope.resolve_to_symbol(var.get_name(), SymbolKind.VARIABLE)
                 if symbol:    # make sure it is not a unit (like "ms")
@@ -674,7 +673,7 @@ class ASTUtils:
                 return
 
             if (variable_names is None or var.get_name() in variable_names) \
-               and var.get_name() not in PredefinedVariables.get_variables().keys() \
+               and var.get_name() not in PredefinedVariables.get_variables() \
                and not var.get_name().endswith(suffix):
                 symbol = scope.resolve_to_symbol(var.get_name(), SymbolKind.VARIABLE)
                 if symbol:    # make sure it is not a unit (like "ms")
@@ -699,7 +698,7 @@ class ASTUtils:
             else:
                 return
 
-            if not var.get_name() in PredefinedVariables.get_variables().keys():
+            if not var.get_name() in PredefinedVariables.get_variables():
                 symbol = new_scope.resolve_to_symbol(var.get_name(), SymbolKind.VARIABLE)
                 if symbol:    # make sure it is not a unit (like "ms")
                     var.update_scope(new_scope)
@@ -2302,17 +2301,14 @@ class ASTUtils:
         model.accept(ASTHigherOrderVisitor(func))
 
     @classmethod
-    def update_blocktype_for_common_parameters(cls, node):
-        r"""Change the BlockType for all homogeneous parameters to BlockType.COMMON_PARAMETER"""
-        if node is None:
-            return
+    def update_blocktype_for_common_parameters(cls, node: ASTModel, homogeneous_parameters: Iterable[str]) -> None:
+        r"""Change the BlockType for all homogeneous parameters to BlockType.COMMON_PARAMETERS.
 
-        # get all homogeneous parameters
-        all_homogeneous_parameters = []
-        for parameter in node.get_parameter_symbols():
-            is_homogeneous = PyNestMLLexer.DECORATOR_HOMOGENEOUS in parameter.get_decorators()
-            if is_homogeneous:
-                all_homogeneous_parameters.append(parameter.name)
+        :param node: the model to process
+        :param homogeneous_parameters: names of the parameters that are homogeneous (shared between all instances of the model)
+        """
+        if node is None or not homogeneous_parameters:
+            return
 
         # change the block type
         class ASTHomogeneousParametersBlockTypeChangeVisitor(ASTVisitor):
@@ -2335,8 +2331,41 @@ class ASTUtils:
                     Logger.log_message(None, -1, "Changing block type of variable " + str(node.get_complete_name()),
                                        None, LoggingLevel.INFO)
 
-        visitor = ASTHomogeneousParametersBlockTypeChangeVisitor(all_homogeneous_parameters)
+        visitor = ASTHomogeneousParametersBlockTypeChangeVisitor(homogeneous_parameters)
         node.accept(visitor)
+
+    @classmethod
+    def get_homogeneous_vector_size_symbol(cls, variable: ASTVariable) -> Optional[VariableSymbol]:
+        r"""If ``variable`` is a vector, the size of which is given by a homogeneous parameter, return the symbol corresponding to that parameter; otherwise, return None."""
+        if variable is None or not variable.has_vector_parameter():
+            return None
+
+        vector_parameter = variable.get_vector_parameter()
+        if not vector_parameter.is_variable():
+            return None
+
+        symbol = vector_parameter.get_scope().resolve_to_symbol(vector_parameter.get_variable().get_complete_name(), SymbolKind.VARIABLE)
+        if symbol is None or symbol.block_type != BlockType.COMMON_PARAMETERS:
+            return None
+
+        return symbol
+
+    @classmethod
+    def get_variables_with_homogeneous_vector_size(cls, model: ASTModel) -> List[ASTVariable]:
+        r"""Return the variables declared in the state and parameters blocks of ``model`` that are vectors, the size of which is given by a homogeneous parameter."""
+        variables = []
+        for symbol in model.get_state_symbols() + model.get_parameter_symbols():
+            variable = cls.get_variable_by_name(model, symbol.get_symbol_name())
+            if cls.get_homogeneous_vector_size_symbol(variable) is not None:
+                variables.append(variable)
+
+        return variables
+
+    @classmethod
+    def is_homogeneous_vector_size_parameter(cls, model: ASTModel, parameter_name: str) -> bool:
+        r"""Return True if the parameter with name ``parameter_name`` is used as the size of a vector in the state or parameters block of ``model``."""
+        return any(cls.get_homogeneous_vector_size_symbol(variable).get_symbol_name() == parameter_name
+                   for variable in cls.get_variables_with_homogeneous_vector_size(model))
 
     @classmethod
     def find_model_by_name(cls, model_name: str, models: Iterable[ASTModel]) -> Optional[ASTModel]:

@@ -73,7 +73,7 @@ model izhikevich_neuron:
         b real = 0.2            # sensitivity of recovery variable
         c mV = -65 mV           # after-spike reset value of V_m
         d real = 8.0            # after-spike reset value of U_m
-        V_m_init mV = -65 mV    # initial membrane potential
+        V_m_init mV = -70 mV    # initial membrane potential
         V_min mV = -inf * 1 mV  # Absolute lower value for the membrane potential.
         V_th mV = 30 mV         # Threshold potential
 

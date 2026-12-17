@@ -21,7 +21,6 @@
 
 import numpy as np
 import os
-import pytest
 from scipy.integrate import solve_ivp
 
 # try to import matplotlib; set the result in the flag TEST_PLOTS
@@ -39,8 +38,6 @@ from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.frontend.pynestml_frontend import generate_nest_target
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestSynapseNumericSolver:
     """
     Tests a synapse with non-linear dynamics requiring a numeric solver for ODEs.
@@ -127,6 +124,7 @@ class TestSynapseNumericSolver:
         sim_step_size = 1.
         for i in np.arange(0., sim_time, sim_step_size):
             nest.Simulate(sim_step_size)
+            connections = nest.GetConnections(source=sg, synapse_model=synapse_model)    # Simulate() may invalidate existing SynapseCollections
             syn_stats = connections.get()
             x += [syn_stats["x"]]
             y += [syn_stats["y"]]

@@ -387,6 +387,37 @@ and subsequently read out from NESTML:
 This will print the string ``dendritic_delay = 2.5``.
 
 
+Axonal delays
+~~~~~~~~~~~~~
+
+Recent versions of NEST Simulator (see `nest-simulator#2989 <https://github.com/nest/nest-simulator/pull/2989>`_) can split the transmission delay of a synapse into a dendritic and an axonal part. A presynaptic spike emitted at time :math:`t_\text{pre}` reaches the synapse after the axonal delay, at :math:`t_\text{pre} + d_\text{axonal}`, and the postsynaptic neuron after the total delay :math:`d_\text{axonal} + d_\text{dendritic}`; a postsynaptic spike emitted at time :math:`t_\text{post}` reaches the synapse after the dendritic delay, at :math:`t_\text{post} + d_\text{dendritic}`. For spike-timing dependent plasticity, what matters is the order in which pre- and postsynaptic spikes reach the synapse.
+
+By default, generated synapses store a single delay (set using the ``delay`` parameter in NEST), which is interpreted as purely dendritic. To generate a synapse with separate dendritic and axonal delays, list it in the code generator option ``axonal_delay_synapses``:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "axonal_delay_synapses": ["my_synapse"]})
+
+Such synapses take the parameters ``dendritic_delay`` and ``axonal_delay`` *instead of* ``delay``; passing ``delay`` raises an error, because it is ambiguous how the total delay should be split. The total delay can still be read out as ``delay``. If a ``delay_variable`` is specified, it corresponds to the total delay and can only be read.
+
+.. code-block:: python
+
+   nest.Connect(pre, post, syn_spec={"synapse_model": "my_synapse_nestml",
+                                     "dendritic_delay": 1.,
+                                     "axonal_delay": 5.})
+
+For synapses that are co-generated with a postsynaptic neuron (see :ref:`Generating code for plastic synapses`), the processing of pre- and postsynaptic spikes takes both delays into account. If the axonal delay is at least as large as the dendritic delay, a postsynaptic spike can occur after a presynaptic spike has already been delivered (and processed by the synapse), and yet reach the synapse before the presynaptic spike does. In this case, the synapse is retrospectively corrected: it is reverted to its state before the presynaptic spike, the processing of the presynaptic spike is repeated (taking the postsynaptic spike into account), and the weight of the spike that was already sent to the postsynaptic neuron is corrected. Some limitations apply to synapses with predominantly axonal delays (an axonal delay of at least the dendritic delay):
+
+- The postsynaptic neuron needs to be derived from ``ArchivingNode`` (the default) or ``AxonalDelayArchivingNode`` (see the ``neuron_parent_class`` code generator option).
+- Neuromodulated synapses (with ``vt_ports``) and synapses that buffer continuous-time postsynaptic state variables (``continuous_state_buffering_method = "continuous_time_buffer"``) are not supported.
+- Structural plasticity is not supported, and connections cannot be changed after the simulation has started.
+- If the synapse draws random numbers when processing a presynaptic spike, these will be drawn again when the processing is repeated, and the outcome can differ from the original one. If a spike was not emitted originally, it cannot be added retrospectively.
+
+Generated neuron models derived from ``ArchivingNode`` or ``AxonalDelayArchivingNode`` can be the target of NESTML synapses with predominantly axonal delays. ``AxonalDelayArchivingNode`` provides only the mechanism for retrospective corrections, whereas ``ArchivingNode`` additionally keeps the postsynaptic spike history that is read by the NEST built-in STDP synapses. If the neuron is also connected to by NEST built-in synapses with predominantly axonal delays, such as ``stdp_pl_synapse_hom_ax_delay``, it needs to be derived from ``ArchivingNode``. If it is only the target of NESTML synapses, ``AxonalDelayArchivingNode`` can be used instead, which avoids keeping this additional spike history.
+
+
 Synaptic weights
 ~~~~~~~~~~~~~~~~~
 
@@ -407,6 +438,38 @@ the variable might be specified as:
                                  "weight_variable": {"my_synapse": "w"}})
 
 
+Homogeneous synaptic parameters
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+By default, each connection (synapse instance) in NEST stores its own copy of each parameter, so that parameter values can differ between connections ("heterogeneous" parameters). To save memory, parameters that have the same value for all connections of a given synapse model can instead be declared as homogeneous, using the code generator option ``homogeneous_parameters``. Homogeneous parameters are stored once, in the common properties of the synapse model. For example, given the following model:
+
+.. code:: nestml
+
+   model my_synapse:
+       parameters:
+           w real = 1.
+           tau_tr_pre ms = 20 ms
+           tau_tr_post ms = 20 ms
+
+the parameters ``tau_tr_pre`` and ``tau_tr_post`` can be made homogeneous as follows:
+
+.. code-block:: python
+
+   generate_target(...,
+                   codegen_opts={...,
+                                 "homogeneous_parameters": {"my_synapse": ["tau_tr_pre", "tau_tr_post"]}})
+
+The keys of the dictionary are synapse model names (as given in the model file, without suffix); the values are either the name of a single parameter (as a string), or a list of parameter names.
+
+Homogeneous parameters can only be set for the synapse model as a whole, for instance using ``nest.CopyModel()`` or ``nest.SetDefaults()``, and not for individual connections (for instance, via the ``syn_spec`` in ``nest.Connect()``, or using ``nest.SetStatus()`` on a connection).
+
+Homogeneous parameters can be used in the same places as heterogeneous ones, with the following considerations:
+
+- Internals that depend on homogeneous parameters are recomputed whenever the synapse is updated, so changes made using ``nest.CopyModel()`` or ``nest.SetDefaults()`` take effect, including for connections that already exist.
+- Initial values of state variables are computed from the default values of the parameters, as given in the model. Changing a homogeneous parameter does not change the initial value of state variables that depend on it; this is the same as for heterogeneous parameters.
+- A homogeneous parameter can be used as the size of a vector (for instance, ``x[N] real = 0.``). Because existing connections cannot be resized, such a parameter can only be changed while no connections of that synapse model exist; for instance, using ``nest.CopyModel()`` before calling ``nest.Connect()``.
+
+
 Custom templates
 ~~~~~~~~~~~~~~~~
 
@@ -422,7 +485,6 @@ To generate code that is compatible with particular versions of NEST Simulator, 
 
 - The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
 - ``"main"``: Latest NEST GitHub main branch version (https://github.com/nest/nest-simulator/).
-- ``"v2.20.2"``: Latest NEST 2 release. (**Be advised that support for NEST 2 will be deprecated in the next NESTML release.**)
 - ``"v3.0"``, ``"v3.1"``, ``"v3.2"``, etc.: NEST 3 release versions.
 
 For a list of the corresponding NEST Simulator repository tags, please see https://github.com/nest/nest-simulator/tags.

@@ -26,8 +26,6 @@ class ConstantPrinter:
     r"""
     """
 
-    n_float_digits = 9    # number of digits to print for floating point numbers. Increasing this value makes things more precise, but can also encourage unhelpful rewrites like "1E-6" being rendered as "9.9999999999999995e-07"
-
     def print_constant(self, node: Union[str, float, int]) -> str:
         """
         Converts a single handed over constant.
@@ -38,7 +36,7 @@ class ConstantPrinter:
             return str(node)
 
         if isinstance(node, float):
-            printed = f"{node:#.{ConstantPrinter.n_float_digits}g}"    # make sure decimal point is always included
-            return printed if "E" in printed.upper() else printed.rstrip("0")    # do not strip zeros from an exponent
+            # ``repr()`` yields the shortest string that round-trips to exactly the same double, so full precision is retained without spurious digits (e.g. 1E-6 is printed as "1e-06" rather than "9.9999999999999995e-07"). The result always contains a decimal point or an exponent, so it is parsed as a floating-point literal.
+            return repr(node)
 
         raise Exception("Cannot print constant (" + str(node) + ") of unknown type")

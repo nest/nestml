@@ -39,8 +39,6 @@ from pynestml.frontend.pynestml_frontend import generate_nest_target
 from pynestml.codegeneration.nest_tools import NESTTools
 
 
-@pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                    reason="This test does not support NEST 2")
 class TestTimeVariable:
     """Sanity test for the predefined variable ``t``, which represents simulation time"""
 
@@ -120,6 +118,7 @@ class TestTimeVariable:
         while nest.biological_time < T_sim:
             nest.Simulate(sim_interval)
             timevec.append(nest.biological_time)
+            syn = nest.GetConnections(nrn[0], nrn[1])    # Simulate() may invalidate existing SynapseCollections
             x.append(syn[0].get("x"))
             y.append(syn[0].get("y"))
 
@@ -211,6 +210,7 @@ class TestTimeVariable:
         while nest.biological_time < T_sim:
             nest.Simulate(sim_interval)
             timevec.append(nest.biological_time)
+            syn = nest.GetConnections(nrn[0], nrn[1])    # Simulate() may invalidate existing SynapseCollections
             x.append(syn[0].get("x"))
             y.append(syn[0].get("y"))
             z.append(syn[0].get("z"))

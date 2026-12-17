@@ -21,7 +21,6 @@
 
 import numpy as np
 import os
-import pytest
 import unittest
 
 # try to import matplotlib; set the result in the flag TEST_PLOTS
@@ -80,8 +79,6 @@ class NestSTDPNNSynapseTest(unittest.TestCase):
                              codegen_opts={"neuron_parent_class": "ArchivingNode",
                                            "neuron_parent_class_include": "archiving_node.h"})
 
-    @pytest.mark.skipif(NESTTools.detect_nest_version().startswith("v2"),
-                        reason="This test does not support NEST 2")
     def test_stdp_nn_synapse(self):
 
         fname_snip = ""
@@ -208,12 +205,6 @@ class NestSTDPNNSynapseTest(unittest.TestCase):
             nest.Connect(pre_neuron_ref, spikedet_pre_ref)
             nest.Connect(post_neuron_ref, spikedet_post_ref)
 
-        # get STDP synapse and weight before protocol
-        if sim_mdl:
-            syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")
-        if sim_ref:
-            syn_ref = nest.GetConnections(source=pre_neuron_ref, synapse_model=ref_synapse_model_name)
-
         n_steps = int(np.ceil(sim_time / resolution)) + 1
         t = 0.
         t_hist = []
@@ -225,9 +216,12 @@ class NestSTDPNNSynapseTest(unittest.TestCase):
             nest.Simulate(resolution)
             t += resolution
             t_hist.append(t)
+            # Simulate() may invalidate existing SynapseCollections, so obtain them afresh
             if sim_ref:
+                syn_ref = nest.GetConnections(source=pre_neuron_ref, synapse_model=ref_synapse_model_name)
                 w_hist_ref.append(nest.GetStatus(syn_ref)[0]["weight"])
             if sim_mdl:
+                syn = nest.GetConnections(source=pre_neuron, synapse_model="stdp_nestml_rec")
                 w_hist.append(nest.GetStatus(syn)[0]["w"])
 
         # plot

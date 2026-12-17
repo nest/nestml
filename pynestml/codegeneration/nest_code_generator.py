@@ -33,6 +33,7 @@ import re
 
 import pynestml
 
+from pynestml.cocos.co_co_nest_no_t_spike_variable import CoCoNESTNoTSpikeVariable
 from pynestml.cocos.co_co_nest_random_functions_legally_used import CoCoNestRandomFunctionsLegallyUsed
 from pynestml.cocos.co_co_nest_synapse_delay_not_assigned_to import CoCoNESTSynapseDelayNotAssignedTo
 from pynestml.cocos.co_cos_manager import CoCosManager
@@ -51,9 +52,7 @@ from pynestml.codegeneration.printers.gsl_variable_printer import GSLVariablePri
 from pynestml.codegeneration.printers.nestml_printer import NESTMLPrinter
 from pynestml.codegeneration.printers.nest_cpp_function_call_printer import NESTCppFunctionCallPrinter
 from pynestml.codegeneration.printers.nest_variable_printer import NESTVariablePrinter
-from pynestml.codegeneration.printers.nest2_cpp_function_call_printer import NEST2CppFunctionCallPrinter
 from pynestml.codegeneration.printers.nest_gsl_function_call_printer import NESTGSLFunctionCallPrinter
-from pynestml.codegeneration.printers.nest2_gsl_function_call_printer import NEST2GSLFunctionCallPrinter
 from pynestml.exceptions.code_generation_exception import CodeGenerationException
 from pynestml.frontend.frontend_configuration import FrontendConfiguration
 from pynestml.meta_model.ast_assignment import ASTAssignment
@@ -106,17 +105,22 @@ class NESTCodeGenerator(CodeGenerator):
             - **neuron**: A list of neuron model jinja templates.
             - **synapse**: A list of synapse model jinja templates.
         - **module_templates**: A list of the jinja templates or a relative path to a directory containing the templates related to generating the NEST module.
-    - **nest_version**: A string identifying the version of NEST Simulator to generate code for. The string corresponds to the NEST Simulator git repository tag or git branch name, for instance, ``"v2.20.2"`` or ``"main"``. The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
+    - **nest_version**: A string identifying the version of NEST Simulator to generate code for. The string corresponds to the NEST Simulator git repository tag or git branch name, for instance, ``"v3.9"`` or ``"main"``. The default is the empty string, which causes the NEST version to be automatically identified from the ``nest`` Python module.
     - **gsl_adaptive_step_size_controller**: For the numeric (GSL) solver: how to interpret the absolute and relative tolerance values. Can be changed to trade off integration accuracy with numerical stability. The default value is ``"with_respect_to_solution"``. Can also be set to ``"with_respect_to_derivative"``. (Tolerance values can be specified at runtime as parameters of the model instance.) For further details, see https://www.gnu.org/software/gsl/doc/html/ode-initval.html#adaptive-step-size-control.
     - **numeric_solver**: A string identifying the preferred numeric ODE solver. Supported are ``"rk45"`` and ``"forward-Euler"``.
     - **continuous_state_buffering_method**: Which method to use for buffering state variables between neuron and synapse pairs. When a synapse has a "continuous" input port, connected to a postsynaptic neuron, either the value is obtained taking the synaptic (dendritic, that is, synapse-soma) delay into account, requiring a buffer to store the value at each timepoint (``continuous_state_buffering_method = "continuous_time_buffer"``); or the value is obtained at the times of the somatic spikes of the postsynaptic neuron, ignoring the synaptic delay (``continuous_state_buffering_method == "post_spike_based"``). The former is more physically accurate but requires a large buffer and can require a long time to simulate. The latter ignores the dendritic delay but is much more computationally efficient.
     - **delay_variable**: A mapping identifying, for each synapse (the name of which is given as a key), the variable or parameter in the model that corresponds with the NEST ``Connection`` class delay property. (Optional.)
     - **weight_variable**: Like ``delay_variable``, but for synaptic weight. (Required.)
+    - **homogeneous_parameters**: A mapping identifying, for each synapse (the name of which is given as a key), the parameter (as a string) or parameters (as a list of strings) that are homogeneous, that is, shared between all connections (instances) of that synapse model. In NEST, homogeneous parameters are stored in the synapse's common properties and can only be set on the model as a whole (for instance, using ``CopyModel()`` or ``SetDefaults()``), not on individual connections. Example: ``{"stdp_synapse": ["tau_tr_pre", "tau_tr_post"]}``. (Optional.)
+    - **axonal_delay_synapses**: A list of synapse model names (as given in the model file, without suffix) for which the generated NEST synapse stores separate axonal and dendritic delays (requires a NEST Simulator version that supports axonal delays, see https://github.com/nest/nest-simulator/pull/2989). Such synapses take the ``dendritic_delay`` and ``axonal_delay`` parameters *instead of* the total ``delay``. For synapses that are co-generated with a postsynaptic neuron model (see **neuron_synapse_pairs**), spike-timing dependent updates take both delays into account, and synaptic weights are retrospectively corrected whenever the axonal delay is at least as large as the dendritic delay. All other synapses use a single, purely dendritic ``delay``. Default: ``[]``.
     - **linear_time_invariant_spiking_input_ports**: A list of spiking input ports which can be treated as linear and time-invariant; this implies that, for the given port(s), the weight of all spikes received within a timestep can be added together, improving memory consumption and runtime performance. Use with caution; for example, this is not compatible with using a single input port for, depending on the sign of the weight of the spike event, processing both inhibitory vs. excitatory spikes.
     - **redirect_build_output**: An optional boolean key for redirecting the build output. Setting the key to ``True``, two files will be created for redirecting the ``stdout`` and the ``stderr`. The ``target_path`` will be used as the default location for creating the two files.
     - **build_output_dir**: An optional string key representing the new path where the files corresponding to the output of the build phase will be created. This key requires that the ``redirect_build_output`` is set to ``True``.
 
     """
+
+    # NEST neuron base classes which provide the machinery for retrospective weight corrections in case of predominantly axonal delays
+    _axonal_delay_archiving_node_classes = ["ArchivingNode", "AxonalDelayArchivingNode"]
 
     _default_options = {
         "neuron_parent_class": "ArchivingNode",
@@ -142,6 +146,8 @@ class NESTCodeGenerator(CodeGenerator):
         "continuous_state_buffering_method": "continuous_time_buffer",
         "delay_variable": {},
         "weight_variable": {},
+        "homogeneous_parameters": {},
+        "axonal_delay_synapses": [],
         "linear_time_invariant_spiking_input_ports": []
     }
 
@@ -154,11 +160,6 @@ class NESTCodeGenerator(CodeGenerator):
             nest_version = NESTTools.detect_nest_version()
             self.set_options({"nest_version": nest_version})
 
-        # insist on using the old Archiving_Node class for NEST 2
-        if self.get_option("nest_version").startswith("v2"):
-            self.set_options({"neuron_parent_class": "Archiving_Node",
-                              "neuron_parent_class_include": "archiving_node.h"})
-
         self.non_equations_state_variables = {}  # those state variables not defined as an ODE in the equations block
 
         self.setup_template_env()
@@ -168,6 +169,9 @@ class NESTCodeGenerator(CodeGenerator):
         for model in neurons + synapses:
             CoCosManager.check_on_receive_vectors_should_be_constant_size(model)
             CoCoNestRandomFunctionsLegallyUsed.check_co_co(model)
+
+        for model in neurons:
+            CoCoNESTNoTSpikeVariable.check_co_co(model)
 
         for model in neurons + synapses:
             if Logger.has_errors(model.name):
@@ -194,12 +198,8 @@ class NESTCodeGenerator(CodeGenerator):
         # C++/NEST API printers
         self._type_symbol_printer = NESTCppTypeSymbolPrinter()
         self._nest_variable_printer = NESTVariablePrinter(expression_printer=None, with_origin=True, with_vector_parameter=True)
-        if self.option_exists("nest_version") and (self.get_option("nest_version").startswith("2") or self.get_option("nest_version").startswith("v2")):
-            self._nest_function_call_printer = NEST2CppFunctionCallPrinter(None)
-            self._nest_function_call_printer_no_origin = NEST2CppFunctionCallPrinter(None)
-        else:
-            self._nest_function_call_printer = NESTCppFunctionCallPrinter(None)
-            self._nest_function_call_printer_no_origin = NESTCppFunctionCallPrinter(None)
+        self._nest_function_call_printer = NESTCppFunctionCallPrinter(None)
+        self._nest_function_call_printer_no_origin = NESTCppFunctionCallPrinter(None)
 
         self._printer = CppExpressionPrinter(simple_expression_printer=CppSimpleExpressionPrinter(variable_printer=self._nest_variable_printer,
                                                                                                   constant_printer=self._constant_printer,
@@ -217,12 +217,8 @@ class NESTCodeGenerator(CodeGenerator):
 
         # GSL printers
         self._gsl_variable_printer = GSLVariablePrinter(None)
-        if self.option_exists("nest_version") and (self.get_option("nest_version").startswith("2") or self.get_option("nest_version").startswith("v2")):
-            self._gsl_function_call_printer = NEST2GSLFunctionCallPrinter(None)
-            self._gsl_function_call_printer_no_origin = NEST2GSLFunctionCallPrinter(None)
-        else:
-            self._gsl_function_call_printer = NESTGSLFunctionCallPrinter(None)
-            self._gsl_function_call_printer_no_origin = NEST2GSLFunctionCallPrinter(None)
+        self._gsl_function_call_printer = NESTGSLFunctionCallPrinter(None)
+        self._gsl_function_call_printer_no_origin = NESTGSLFunctionCallPrinter(None)
 
         self._gsl_printer = CppExpressionPrinter(simple_expression_printer=CppSimpleExpressionPrinter(variable_printer=self._gsl_variable_printer,
                                                                                                       constant_printer=self._constant_printer,
@@ -237,12 +233,6 @@ class NESTCodeGenerator(CodeGenerator):
         self._gsl_function_call_printer_no_origin._expression_printer = self._gsl_printer_no_origin
 
     def set_options(self, options: Mapping[str, Any]) -> Mapping[str, Any]:
-        # insist on using the old Archiving_Node class for NEST 2
-        if self.option_exists("nest_version") and self.get_option("nest_version").startswith("v2"):
-            Logger.log_message(None, -1, "Overriding parent class for NEST 2 compatibility", None, LoggingLevel.WARNING)
-            options["neuron_parent_class"] = "Archiving_Node"
-            options["neuron_parent_class_include"] = "archiving_node.h"
-
         ret = super().set_options(options)
         self.setup_template_env()
 
@@ -257,7 +247,11 @@ class NESTCodeGenerator(CodeGenerator):
 
         variables_special_cases = {}
         if self.get_option("delay_variable"):
-            variables_special_cases[self.get_option("delay_variable")[synapse_name_stripped]] = "get_delay()"
+            if NESTTools.nest_version_has_axonal_delays(self.get_option("nest_version")):
+                # the total transmission delay (for synapses with axonal delays: the sum of the dendritic and axonal delay)
+                variables_special_cases[self.get_option("delay_variable")[synapse_name_stripped]] = "get_delay_ms()"
+            else:
+                variables_special_cases[self.get_option("delay_variable")[synapse_name_stripped]] = "get_delay()"
 
         self._nest_variable_printer.variables_special_cases = variables_special_cases
         self._nest_variable_printer_no_origin.variables_special_cases = variables_special_cases
@@ -472,10 +466,32 @@ class NESTCodeGenerator(CodeGenerator):
 
         self.update_symbol_table(synapse)
 
-        ASTUtils.update_blocktype_for_common_parameters(synapse)
+        self._check_homogeneous_parameters_codegen_opt(synapse)
+        ASTUtils.update_blocktype_for_common_parameters(synapse, self._get_homogeneous_parameters(synapse))
         metadata[synapse.name]["spike_updates"] = spike_updates
         metadata[synapse.name]["pre_spike_updates"] = pre_spike_updates
         metadata[synapse.name]["post_spike_updates"] = post_spike_updates
+
+    def _get_homogeneous_parameters(self, synapse: ASTModel) -> List[str]:
+        r"""Get the names of the parameters that were specified as homogeneous for this synapse in the ``homogeneous_parameters`` code generator option."""
+        if not self.option_exists("homogeneous_parameters") or not self.get_option("homogeneous_parameters"):
+            return []
+
+        synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
+        homogeneous_parameters = self.get_option("homogeneous_parameters").get(synapse_name_stripped, [])
+        if isinstance(homogeneous_parameters, str):
+            homogeneous_parameters = [homogeneous_parameters]
+
+        return homogeneous_parameters
+
+    def _check_homogeneous_parameters_codegen_opt(self, synapse: ASTModel) -> None:
+        r"""Check that all parameters specified as homogeneous for this synapse in the ``homogeneous_parameters`` code generator option are parameters of the synapse."""
+        parameter_names = [sym.get_symbol_name() for sym in synapse.get_parameter_symbols()]
+        for homogeneous_parameter in self._get_homogeneous_parameters(synapse):
+            if homogeneous_parameter not in parameter_names:
+                code, message = Messages.get_homogeneous_parameter_not_found(variable_name=homogeneous_parameter)
+                Logger.log_message(synapse, code, message, synapse.get_source_position(), LoggingLevel.ERROR)
+                raise CodeGenerationException(message)
 
     def _check_weight_variable_codegen_opt(self, synapse: ASTModel) -> None:
         synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
@@ -484,14 +500,12 @@ class NESTCodeGenerator(CodeGenerator):
         if not (synapse_name_stripped in self.get_option("weight_variable").keys()):
             code, message = Messages.get_weight_variable_not_specified()
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
         if not ASTUtils.get_variable_by_name(synapse, self.get_option("weight_variable")[synapse_name_stripped]):
             code, message = Messages.get_weight_variable_not_found(variable_name=self.get_option("weight_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _check_delay_variable_codegen_opt(self, synapse: ASTModel) -> None:
         synapse_name_stripped = removesuffix(removesuffix(synapse.name.split("_with_")[0], "_"), FrontendConfiguration.suffix)
@@ -499,8 +513,7 @@ class NESTCodeGenerator(CodeGenerator):
         if self.get_option("delay_variable") and not (synapse_name_stripped in self.get_option("delay_variable").keys() and ASTUtils.get_variable_by_name(synapse, self.get_option("delay_variable")[synapse_name_stripped])):
             code, message = Messages.get_delay_variable_not_found(variable_name=self.get_option("delay_variable")[synapse_name_stripped])
             Logger.log_message(synapse, code, message, None, LoggingLevel.ERROR)
-
-            return
+            raise CodeGenerationException(message)
 
     def _get_model_namespace(self, astnode: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> Dict:
         namespace = {}
@@ -515,6 +528,14 @@ class NESTCodeGenerator(CodeGenerator):
         if self.option_exists("nest_version"):
             namespace["nest_version"] = self.get_option("nest_version")
             namespace["nest_version_dict"] = NESTTools.get_version_dict_from_version_string(self.get_option("nest_version"))
+
+        # whether NEST supports axonal delays; this determines the C++ API to use for delays and STDP connections
+        namespace["nest_has_axonal_delays"] = self.option_exists("nest_version") and NESTTools.nest_version_has_axonal_delays(self.get_option("nest_version"))
+
+        # whether generated neurons can be the target of synapses with predominantly axonal delays (and can trigger the retrospective correction of their weights). This requires the neuron to be derived from the NEST ``AxonalDelayArchivingNode`` class.
+        namespace["neuron_supports_axonal_delay_corrections"] = namespace["nest_has_axonal_delays"] \
+            and self.option_exists("neuron_parent_class") \
+            and self.get_option("neuron_parent_class") in self._axonal_delay_archiving_node_classes
 
         # helper functions
         namespace["ast_node_factory"] = ASTNodeFactory
@@ -712,6 +733,21 @@ class NESTCodeGenerator(CodeGenerator):
             namespace["synapse_weight_variable"] = self.get_option("weight_variable")[synapse_name_stripped]
         else:
             namespace["synapse_weight_variable"] = ""
+
+        # homogeneous parameters (stored in the synapse common properties)
+        namespace["homogeneous_parameters"] = self._get_homogeneous_parameters(synapse)
+
+        # axonal delays
+        namespace["synapse_has_axonal_delay"] = synapse_name_stripped in self.get_option("axonal_delay_synapses")
+        if namespace["synapse_has_axonal_delay"] and not namespace["nest_has_axonal_delays"]:
+            raise CodeGenerationException("Synapse \"" + synapse_name_stripped + "\" was specified in the \"axonal_delay_synapses\" code generator option, but the targeted NEST Simulator version (" + str(self.get_option("nest_version")) + ") does not support axonal delays")
+
+        # whether retrospective weight corrections for predominantly axonal delays are generated (only for synapses that depend on postsynaptic spikes or state, that is, for synapses co-generated with a postsynaptic neuron)
+        namespace["axonal_delay_corrections"] = namespace["synapse_has_axonal_delay"] \
+            and "paired_neuron_name" in namespace.keys() \
+            and namespace["neuron_supports_axonal_delay_corrections"] \
+            and not namespace["vt_ports"] \
+            and not (namespace["state_vars_that_need_continuous_buffering"] and namespace["continuous_state_buffering_method"] == "continuous_time_buffer")
 
         return namespace
 
