@@ -93,6 +93,16 @@ extern "C" inline int {{modelName}}_dynamics{% if ast.get_args() | length > 0 %}
 {%-         set numeric_state_variables_to_be_integrated = utils.filter_variables_list(numeric_state_variables_to_be_integrated, ast.get_args()) %}
 {%-     endif %}
 
+{%-     if numeric_cse_update_expressions is defined %}
+{%-         for cse_sym, cse_expr in numeric_cse_update_expressions.items() %}
+{%-             if use_gap_junctions %}
+  const double {{ cse_sym }} = {{ gsl_printer.print(cse_expr)|replace("node.B_.continuous_inputs_grid_sum_[" + gap_junction_port.upper() + "]", "(node.B_.continuous_inputs_grid_sum_[" + gap_junction_port.upper() + "] + __I_gap)") }};
+{%-             else %}
+  const double {{ cse_sym }} = {{ gsl_printer.print(cse_expr) }};
+{%-             endif %}
+{%-         endfor %}
+{%-     endif %}
+
 {%-     for variable_name in all_variables %}
 {%-         set update_expr = numeric_update_expressions[variable_name] %}
 {%-         set variable_symbol = variable_symbols[variable_name] %}
@@ -104,6 +114,12 @@ extern "C" inline int {{modelName}}_dynamics{% if ast.get_args() | length > 0 %}
 {%-     endfor %}
 
 {%- else %}
+{%-     if numeric_cse_update_expressions is defined %}
+{%-         for cse_sym, cse_expr in numeric_cse_update_expressions.items() %}
+  const double {{ cse_sym }} = {{ gsl_printer_no_origin.print(cse_expr) }};
+{%-         endfor %}
+{%-     endif %}
+
 {%-     for variable_name in numeric_state_variables %}
 {%-         set update_expr = numeric_update_expressions[variable_name] %}
 {%-         set variable_symbol = variable_symbols[variable_name] %}

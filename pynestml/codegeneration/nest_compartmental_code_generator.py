@@ -461,8 +461,6 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
         odetoolbox_indict = self.transform_ode_and_kernels_to_json(
             neuron, parameters_block, kernel_buffers)
         odetoolbox_indict["options"] = {}
-        odetoolbox_indict["options"]["output_timestep_symbol"] = "__h"
-        odetoolbox_indict["options"]["simplify_expression"] = self.get_option("simplify_expression")
 
         return odetoolbox_indict
 
@@ -475,8 +473,10 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
             disable_stiffness_check=True,
             disable_singularity_detection=True,
             disable_singularity_mitigation=True,
+            disable_cse=True,    # CSE is not supported by the NEST compartmental code generator
             preserve_expressions=self.get_option("preserve_expressions"),
             use_alternative_expM=self.get_option("use_alternative_expM"),
+            simplify_expression=self.get_option("simplify_expression"),
             log_level=FrontendConfiguration.logging_level)
 
         analytic_solver = None
@@ -528,7 +528,9 @@ class NESTCompartmentalCodeGenerator(CodeGenerator):
                 disable_singularity_mitigation=True,
                 use_alternative_expM=self.get_option("use_alternative_expM"),
                 disable_analytic_solver=True,
+                disable_cse=True,    # CSE is not supported by the NEST compartmental code generator
                 preserve_expressions=self.get_option("preserve_expressions"),
+                simplify_expression=self.get_option("simplify_expression"),
                 log_level=FrontendConfiguration.logging_level)
             numeric_solvers = [
                 x for x in solver_result if x["solver"].startswith("numeric")]

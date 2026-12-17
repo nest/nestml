@@ -122,7 +122,7 @@ class MechanismProcessing:
         """calls ode-toolbox for each ode individually and collects the raw output"""
         for mechanism_name, mechanism_info in mechs_info.items():
             for ode_variable_name, ode_info in mechanism_info["ODEs"].items():
-                solver_result = odetoolbox.analysis(ode_info["ode_toolbox_input"], disable_stiffness_check=True, disable_singularity_mitigation=True)    # multiple conditional solvers returned from ODE-toolbox not yet supported by NESTML
+                solver_result = odetoolbox.analysis(ode_info["ode_toolbox_input"], disable_stiffness_check=True, disable_singularity_mitigation=True, disable_cse=True)    # multiple conditional solvers returned from ODE-toolbox not yet supported by NESTML
                 mechs_info[mechanism_name]["ODEs"][ode_variable_name]["ode_toolbox_output"] = solver_result
 
         return mechs_info
@@ -176,6 +176,7 @@ class MechanismProcessing:
             odetoolbox_indict,
             disable_stiffness_check=True,
             disable_singularity_mitigation=True,
+            disable_cse=True,    # CSE is not supported by the NEST compartmental code generator
             log_level=FrontendConfiguration.logging_level)    # multiple conditional solvers returned from ODE-toolbox not yet supported by NESTML
 
         analytic_solver = None
@@ -197,7 +198,6 @@ class MechanismProcessing:
         odetoolbox_indict = ASTUtils.transform_ode_and_kernels_to_json(
             neuron, [parameters_block], kernel_buffers, printer=cls._ode_toolbox_printer, include_ODEs=False)
         odetoolbox_indict["options"] = {}
-        odetoolbox_indict["options"]["output_timestep_symbol"] = "__h"
         return odetoolbox_indict
 
     @classmethod

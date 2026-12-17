@@ -56,6 +56,7 @@ from pynestml.codegeneration.printers.nest_gsl_function_call_printer import NEST
 from pynestml.exceptions.code_generation_exception import CodeGenerationException
 from pynestml.frontend.frontend_configuration import FrontendConfiguration
 from pynestml.meta_model.ast_assignment import ASTAssignment
+from pynestml.meta_model.ast_expression import ASTExpression
 from pynestml.meta_model.ast_model import ASTModel
 from pynestml.meta_model.ast_node_factory import ASTNodeFactory
 from pynestml.meta_model.ast_ode_equation import ASTOdeEquation
@@ -421,12 +422,38 @@ class NESTCodeGenerator(CodeGenerator):
 
         cse["update_expressions_ast"] = {}
         for cse_sym, cse_expr in cse.get("update_expressions", {}).items():
-            cse_expr_ast = ModelParser.parse_expression(cse_expr)
+            cse_expr_ast = ModelParser.parse_expression(ODEToolboxUtils._rewrite_piecewise_into_ternary(cse_expr))
             # pretend that update expressions are in "equations" block, which should always be present,
             # as differential equations must have been defined to get here
             cse_expr_ast.update_scope(model.get_equations_blocks()[0].get_scope())
             cse_expr_ast.accept(ASTSymbolTableVisitor())
             cse["update_expressions_ast"][cse_sym] = cse_expr_ast
+
+    def _get_numeric_cse_update_expressions(self, model: ASTModel, numeric_solver: Dict[str, Any]) -> Dict[str, ASTExpression]:
+        r"""
+        Parse the CSE helper expressions of the numeric solver into ASTs. These are evaluated at the start of each call of the dynamics function, before the update expressions (right-hand sides of the ODEs) that reference them.
+
+        ODE-toolbox only emits the ``"cse"`` key when CSE found profitable replacements, so this can be an empty dictionary.
+        """
+        cse_update_expressions = {}
+        for cse_sym, cse_expr in numeric_solver.get("cse", {}).get("update_expressions", {}).items():
+            cse_expr_ast = ModelParser.parse_expression(ODEToolboxUtils._rewrite_piecewise_into_ternary(cse_expr))
+            # pretend that update expressions are in "equations" block, which should always be present,
+            # as differential equations must have been defined to get here
+            cse_expr_ast.update_scope(model.get_equations_blocks()[0].get_scope())
+            cse_expr_ast.accept(ASTSymbolTableVisitor())
+            cse_update_expressions[cse_sym] = cse_expr_ast
+
+        return cse_update_expressions
+
+    def _get_analytic_cse_update_expressions(self, model: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> Dict[str, ASTExpression]:
+        r"""
+        Get the ASTs of the CSE helper expressions of the analytic solver (see :py:meth:`_add_analytic_solver_declarations`), or an empty dictionary if there are none.
+        """
+        if metadata[model.name]["analytic_solver"] is None:
+            return {}
+
+        return metadata[model.name]["analytic_solver"].get("cse", {}).get("update_expressions_ast", {})
 
     def analyse_synapse(self, synapse: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> None:
         """
@@ -713,8 +740,12 @@ class NESTCodeGenerator(CodeGenerator):
                 expr_ast.accept(ASTSymbolTableVisitor())
                 namespace["numeric_update_expressions"][sym] = expr_ast
 
+            namespace["numeric_cse_update_expressions"] = self._get_numeric_cse_update_expressions(synapse, metadata[synapse.get_name()]["numeric_solver"])
+
             ASTUtils.assign_numeric_non_numeric_state_variables(synapse, namespace["numeric_state_variables"],
-                                                                namespace["numeric_update_expressions"] if "numeric_update_expressions" in namespace.keys() else None, namespace["update_expressions"] if "update_expressions" in namespace.keys() else None, metadata)
+                                                                {**namespace["numeric_update_expressions"], **namespace["numeric_cse_update_expressions"]},
+                                                                {**namespace.get("update_expressions", {}), **self._get_analytic_cse_update_expressions(synapse, metadata)},
+                                                                metadata)
 
         if metadata is not None and synapse.name in metadata.keys():
             namespace["spike_updates"] = metadata[synapse.name]["spike_updates"]
@@ -927,6 +958,8 @@ class NESTCodeGenerator(CodeGenerator):
                     marks_delay_vars_visitor = ASTMarkDelayVarsVisitor()
                     expr_ast.accept(marks_delay_vars_visitor)
 
+            namespace["numeric_cse_update_expressions"] = self._get_numeric_cse_update_expressions(neuron, metadata[neuron.get_name()]["numeric_solver"])
+
             # for each ASTVariable: set its origin (if numeric in ode_state[], otherwise in S_)
             numeric_state_variable_names = namespace["numeric_state_variables"]
             if "paired_synapses" in dir(neuron):
@@ -935,7 +968,10 @@ class NESTCodeGenerator(CodeGenerator):
                     for paired_synapse, paired_synapse_original_model in zip(metadata[neuron.name]["paired_synapses"], metadata[neuron.name]["paired_synapse_original_models"]):
                         numeric_state_variable_names.extend(namespace["analytic_state_variables_moved"][paired_synapse_original_model.name])
             namespace["numerical_state_symbols"] = numeric_state_variable_names
-            ASTUtils.assign_numeric_non_numeric_state_variables(neuron, numeric_state_variable_names, namespace["numeric_update_expressions"] if "numeric_update_expressions" in namespace.keys() else None, namespace["update_expressions"] if "update_expressions" in namespace.keys() else None, metadata)
+            ASTUtils.assign_numeric_non_numeric_state_variables(neuron, numeric_state_variable_names,
+                                                                {**namespace["numeric_update_expressions"], **namespace["numeric_cse_update_expressions"]},
+                                                                {**namespace.get("update_expressions", {}), **self._get_analytic_cse_update_expressions(neuron, metadata)},
+                                                                metadata)
         namespace["spike_updates"] = metadata[neuron.name]["spike_updates"]
 
         namespace["recordable_state_variables"] = []
