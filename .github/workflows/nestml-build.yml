@@ -199,7 +199,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        nest_branch: ["v3.10", "main"]
+        nest_branch: ["v3.11", "main"]
       fail-fast: false
     steps:
       - name: Checkout repository contents
