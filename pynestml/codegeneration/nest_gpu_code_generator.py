@@ -43,7 +43,6 @@ class NESTGPUCodeGenerator(NESTCodeGenerator):
     """
 
     _default_options = {
-        "preserve_expressions": False,
         "neuron_models": [],
         "synapse_models": [],
         "templates": {
