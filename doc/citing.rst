@@ -9,6 +9,8 @@ In general, please cite the software release that you are using. In case you wis
 Software releases
 -----------------
 
+Charl Linssen, Pooja N. Babu, Angus Gray, Bernhard Rumpe and Abigail Morrison (2026). **NESTML 9.1.0.** Zenodo. `doi:10.5281/zenodo.25008364 <https://doi.org/10.5281/zenodo.25008364>`_.
+
 Charl Linssen, Pooja N. Babu, Sepehr Mahmoudian, Bernhard Rumpe and Abigail Morrison (2026). **NESTML 9.0.1.** Zenodo. `doi:10.5281/zenodo.23758548 <https://doi.org/10.5281/zenodo.23758548>`_.
 
 Charl Linssen, Pooja N. Babu, Leander Ewert, Willem Wybo, Bernhard Rumpe and Abigail Morrison (2026). **NESTML 9.0.0.** Zenodo. `doi:10.5281/zenodo.20757797 <https://doi.org/10.5281/zenodo.20757797>`_.
