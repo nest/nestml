@@ -508,6 +508,15 @@ void {{ neuronName }}::init_buffers_()
   B_.spike_input_{{ inputPort.name }}_n_spikes_received_.clear();
 {%-     endif %}
 {%- endfor %}
+{%- if precise_spike_timing %}
+
+  // precise spike timing: queues of incoming spikes with their precise times
+{%-     for port_name in precise_spike_input_ports %}
+  B_.spike_input_{{ port_name }}_events_.resize();
+  B_.spike_input_{{ port_name }}_events_.clear();
+{%-     endfor %}
+  B_.precise_events_.clear();
+{%- endif %}
 
 {%- endif %}
 {%- if has_continuous_input %}
@@ -615,6 +624,28 @@ void {{ neuronName }}::recompute_internal_variables(bool exclude_timestep)
 {%- endfilter %}
   }
 }
+{%- if precise_spike_timing %}
+
+void {{ neuronName }}::recompute_timestep_dependent_internal_variables()
+{
+  const double __timestep = V_.__h;  // do not remove, this is necessary for the timestep() function
+  (void) __timestep;
+
+  // propagators (and helper expressions of common subexpression elimination) that depend on the timestep ``V_.__h``
+{%- filter indent(2,True) %}
+{%- for internals_block in neuron.get_internals_blocks() %}
+{%-     for decl in internals_block.get_declarations() %}
+{%-         for variable in decl.get_variables() %}
+{%-             if variable.get_complete_name() in precise_timestep_dependent_internals %}
+{%-                 set variable_symbol = variable.get_scope().resolve_to_symbol(variable.get_complete_name(), SymbolKind.VARIABLE) %}
+{%-                 include "directives_cpp/MemberInitialization.jinja2" %}
+{%-             endif %}
+{%-         endfor %}
+{%-     endfor %}
+{%- endfor %}
+{%- endfilter %}
+}
+{%- endif %}
 
 {%- if nest_version.startswith("main") or nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] > 3) or nest_version_dict["major"] > 3) %}
 void {{ neuronName }}::pre_run_hook()
@@ -703,6 +734,9 @@ double {{ neuronName }}::get_delayed_{{variable.get_symbol_name()}}() const
 {%-     endfor %}
 {%- endif %}
 
+{%- if precise_spike_timing %}
+{%-     include "common/NeuronClassPreciseUpdate.jinja2" %}
+{%- else %}
 {%- if use_gap_junctions %}
 bool {{ neuronName }}::update_( nest::Time const& origin, const long from, const long to, const bool called_from_wfr_update )
 {%- else %}
@@ -1124,6 +1158,7 @@ std::cout << "[neuron " << this << "] Writing history at time " << nest::Time(ne
   return wfr_tol_exceeded;
 {%- endif %}
 }
+{%- endif %}{#- precise_spike_timing #}
 
 {%- if paired_synapses is defined
      and neuron_state_vars_that_need_continuous_buffering | length > 0
@@ -1230,6 +1265,15 @@ void {{ neuronName }}::handle(nest::SpikeEvent &e)
   if (e.get_rport() == {{ rport }})
 {%-         endif %}
   {
+{%-         if precise_spike_timing %}
+    // the absolute time stamp of the step at whose end the spike is delivered (the spike time is the end of this step, minus the offset)
+    const long __delivery_stamp = e.get_stamp().get_steps() + e.get_delay_steps() - 1;
+    B_.spike_input_{{ input_spikes_name }}_events_.add_spike(
+      e.get_rel_delivery_steps( nest::kernel().simulation_manager.get_slice_origin() ),
+      __delivery_stamp,
+      e.get_offset(),
+      e.get_weight() * e.get_multiplicity() );
+{%-         else %}
 {%-         if input_spikes_name in linear_time_invariant_spiking_input_ports %}
 {#-     linear, time-invariant input port: all spike events for a specific buffer slot can be added together into a single number #}
     B_.spike_input_{{ input_spikes_name }}_.add_value(
@@ -1246,6 +1290,7 @@ void {{ neuronName }}::handle(nest::SpikeEvent &e)
     B_.spike_input_{{ input_spikes_name }}_n_spikes_received_.add_value(
       e.get_rel_delivery_steps( nest::kernel().simulation_manager.get_slice_origin() ),
       1. );
+{%-         endif %}{#- precise_spike_timing #}
   }
 {%-     endfor %}
 }
@@ -1318,7 +1363,7 @@ void {{ neuronName }}::handle(nest::CurrentEvent& e)
 //   Methods corresponding to spiking event handlers in the NESTML model
 // -------------------------------------------------------------------------
 
-{%- for blk in neuron.get_on_receive_blocks() %}
+{%- for blk in neuron.get_on_receive_blocks() if not precise_spike_timing %}
 {%-     set inport = utils.port_name_printer(blk.get_input_port_variable()) %}
 {%-     set ast = blk.get_stmts_body() %}
 {%-     set inputPort = utils.get_input_port_by_name(astnode.get_input_blocks(), inport.split(".")[0]) %}

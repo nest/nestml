@@ -165,6 +165,8 @@ class MessageCode(Enum):
     VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK = 138
     HOMOGENEOUS_PARAMETER_NOT_FOUND = 139
     NEST_T_SPIKE_VARIABLE = 140
+    PRECISE_SPIKE_TIMING = 141
+    PRECISE_SPIKE_TIMING_UNSUPPORTED = 142
 
 
 class Messages:
@@ -1298,3 +1300,30 @@ class Messages:
         message = "Definition of variable \"" + variable_name + "\" in ``internals`` block is not allowed to refer to variables defined in the ``state`` block."
 
         return MessageCode.VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK, message
+
+    @classmethod
+    def get_precise_spike_timing_info(cls, neuron_name: str, timer_variables: List[str]) -> Tuple[MessageCode, str]:
+        """
+        Indicates that code for a neuron is generated with precise spike timing.
+        :param neuron_name: the name of the neuron model
+        :param timer_variables: the names of the variables that were recognised as timers
+        :return: a code, message tuple
+        """
+        message = "Generating code with precise spike timing for neuron \"" + neuron_name + "\""
+        if timer_variables:
+            message += "; timer variables (their expiry is handled at the precise time): " + ", ".join(timer_variables)
+        else:
+            message += "; no timer variables found"
+
+        return MessageCode.PRECISE_SPIKE_TIMING, message
+
+    @classmethod
+    def get_precise_spike_timing_unsupported(cls, neuron_name: str, reason: str) -> Tuple[MessageCode, str]:
+        """
+        Indicates that code for a neuron cannot be generated with precise spike timing.
+        :param neuron_name: the name of the neuron model
+        :param reason: a description of the feature of the model that is not supported
+        :return: a code, message tuple
+        """
+        message = "Cannot generate code with precise spike timing for neuron \"" + neuron_name + "\": " + reason
+        return MessageCode.PRECISE_SPIKE_TIMING_UNSUPPORTED, message

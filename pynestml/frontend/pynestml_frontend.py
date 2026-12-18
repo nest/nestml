@@ -120,6 +120,11 @@ def transformers_from_target_name(target_name: str, options: Optional[Mapping[st
         if target_name.upper() == "GENN":
             options["ode_toolbox_json_options"] = {"propagators_prefix": "P",    # GeNN does not support variable names that start with an underscore; hence, override the default "__P"
                                                    "output_timestep_symbol": "dt"}
+
+        if target_name.upper() in ["GENN", "NEST_GPU", "SPINNAKER"] and "disable_cse" not in options.keys():
+            # common subexpression elimination (CSE) is not yet supported by the templates for these targets
+            options["disable_cse"] = True
+
         options = transformer.set_options(options)
         transformers.append(transformer)
 

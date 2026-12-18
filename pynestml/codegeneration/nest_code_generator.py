@@ -42,6 +42,7 @@ from pynestml.codegeneration.code_generator_utils import CodeGeneratorUtils
 from pynestml.codegeneration.nest_assignments_helper import NestAssignmentsHelper
 from pynestml.codegeneration.nest_code_generator_utils import NESTCodeGeneratorUtils
 from pynestml.codegeneration.nest_declarations_helper import NestDeclarationsHelper
+from pynestml.codegeneration.nest_precise_spike_timing_utils import NESTPreciseSpikeTimingUtils
 from pynestml.codegeneration.nest_tools import NESTTools
 from pynestml.codegeneration.printers.cpp_simple_expression_printer import CppSimpleExpressionPrinter
 from pynestml.codegeneration.printers.nest_cpp_type_symbol_printer import NESTCppTypeSymbolPrinter
@@ -56,6 +57,7 @@ from pynestml.codegeneration.printers.nest_gsl_function_call_printer import NEST
 from pynestml.exceptions.code_generation_exception import CodeGenerationException
 from pynestml.frontend.frontend_configuration import FrontendConfiguration
 from pynestml.meta_model.ast_assignment import ASTAssignment
+from pynestml.meta_model.ast_expression import ASTExpression
 from pynestml.meta_model.ast_model import ASTModel
 from pynestml.meta_model.ast_node_factory import ASTNodeFactory
 from pynestml.meta_model.ast_ode_equation import ASTOdeEquation
@@ -114,6 +116,7 @@ class NESTCodeGenerator(CodeGenerator):
     - **homogeneous_parameters**: A mapping identifying, for each synapse (the name of which is given as a key), the parameter (as a string) or parameters (as a list of strings) that are homogeneous, that is, shared between all connections (instances) of that synapse model. In NEST, homogeneous parameters are stored in the synapse's common properties and can only be set on the model as a whole (for instance, using ``CopyModel()`` or ``SetDefaults()``), not on individual connections. Example: ``{"stdp_synapse": ["tau_tr_pre", "tau_tr_post"]}``. (Optional.)
     - **axonal_delay_synapses**: A list of synapse model names (as given in the model file, without suffix) for which the generated NEST synapse stores separate axonal and dendritic delays (requires a NEST Simulator version that supports axonal delays, see https://github.com/nest/nest-simulator/pull/2989). Such synapses take the ``dendritic_delay`` and ``axonal_delay`` parameters *instead of* the total ``delay``. For synapses that are co-generated with a postsynaptic neuron model (see **neuron_synapse_pairs**), spike-timing dependent updates take both delays into account, and synaptic weights are retrospectively corrected whenever the axonal delay is at least as large as the dendritic delay. All other synapses use a single, purely dendritic ``delay``. Default: ``[]``.
     - **linear_time_invariant_spiking_input_ports**: A list of spiking input ports which can be treated as linear and time-invariant; this implies that, for the given port(s), the weight of all spikes received within a timestep can be added together, improving memory consumption and runtime performance. Use with caution; for example, this is not compatible with using a single input port for, depending on the sign of the weight of the spike event, processing both inhibitory vs. excitatory spikes.
+    - **precise_spike_timing**: Generate neurons that handle spikes at their precise times, rather than on the grid of simulation timesteps (like the NEST Simulator models ending in ``_ps``, such as ``iaf_psc_exp_ps``). Set to ``True`` for all neurons, or to a list of neuron model names. Within each timestep, the ODEs are integrated from event to event: incoming spikes, at their precise times, and the times at which "timer" variables reach zero; timer variables are defined by an ODE with a negative constant right-hand side, such as ``refr_t' = -1``. The ``update`` block is run once for each of these intervals, with the propagators recomputed for the length of the interval, and the ``onCondition`` blocks are checked at the end of each interval. If the condition of an ``onCondition`` block became true during the interval, the time at which this happened is located by bisection, the block is run at that time, and spikes emitted there carry the precise time. Only models whose ODEs can be solved by the analytic solver are supported, and the model cannot use functions that refer to the simulation grid (``resolution()``, ``steps()``). As the ``update`` block is run several times per timestep, it should only integrate the ODEs (and make decisions on the basis of the state). Default: ``False``.
     - **redirect_build_output**: An optional boolean key for redirecting the build output. Setting the key to ``True``, two files will be created for redirecting the ``stdout`` and the ``stderr`. The ``target_path`` will be used as the default location for creating the two files.
     - **build_output_dir**: An optional string key representing the new path where the files corresponding to the output of the build phase will be created. This key requires that the ``redirect_build_output`` is set to ``True``.
 
@@ -148,7 +151,8 @@ class NESTCodeGenerator(CodeGenerator):
         "weight_variable": {},
         "homogeneous_parameters": {},
         "axonal_delay_synapses": [],
-        "linear_time_invariant_spiking_input_ports": []
+        "linear_time_invariant_spiking_input_ports": [],
+        "precise_spike_timing": False
     }
 
     def __init__(self, options: Optional[Mapping[str, Any]] = None):
@@ -395,9 +399,8 @@ class NESTCodeGenerator(CodeGenerator):
         ASTUtils.replace_convolution_aliasing_inlines(neuron)
 
         if metadata[neuron.name]["analytic_solver"] is not None:
-            propagators = metadata[neuron.name]["analytic_solver"]["propagators"]
-
-            ASTUtils.add_declarations_to_internals(neuron, propagators)
+            self._add_analytic_solver_declarations(neuron, metadata[neuron.name]["analytic_solver"])
+            neuron.accept(ASTSymbolTableVisitor())
 
         self.update_symbol_table(neuron)
 
@@ -407,6 +410,53 @@ class NESTCodeGenerator(CodeGenerator):
         spike_updates, post_spike_updates = self.get_spike_update_expressions(neuron, metadata[neuron.name]["kernel_buffers"], [analytic_solver, numeric_solver], metadata[neuron.name]["delta_factors"], metadata)
 
         return spike_updates, post_spike_updates, metadata[neuron.name]["equations_with_delay_vars"], metadata[neuron.name]["equations_with_vector_vars"]
+
+    def _add_analytic_solver_declarations(self, model: ASTModel, analytic_solver: Dict[str, Any]) -> None:
+        r"""
+        Add the propagators (and their CSE helper expressions) of the analytic solver to the internals block, and parse the CSE helper expressions for the update step into ASTs, stored in ``analytic_solver["cse"]["update_expressions_ast"]``.
+
+        ODE-toolbox only emits the ``"cse"`` key (and its ``"propagators"``/``"update_expressions"`` sub-keys) when CSE found profitable replacements, so all of these are optional.
+        """
+        cse = analytic_solver.setdefault("cse", {})
+
+        # CSE helpers for the propagators are referenced by the propagators, so have to be declared first
+        ASTUtils.add_declarations_to_internals(model, cse.get("propagators", {}))
+        ASTUtils.add_declarations_to_internals(model, analytic_solver["propagators"])
+
+        cse["update_expressions_ast"] = {}
+        for cse_sym, cse_expr in cse.get("update_expressions", {}).items():
+            cse_expr_ast = ModelParser.parse_expression(ODEToolboxUtils._rewrite_piecewise_into_ternary(cse_expr))
+            # pretend that update expressions are in "equations" block, which should always be present,
+            # as differential equations must have been defined to get here
+            cse_expr_ast.update_scope(model.get_equations_blocks()[0].get_scope())
+            cse_expr_ast.accept(ASTSymbolTableVisitor())
+            cse["update_expressions_ast"][cse_sym] = cse_expr_ast
+
+    def _get_numeric_cse_update_expressions(self, model: ASTModel, numeric_solver: Dict[str, Any]) -> Dict[str, ASTExpression]:
+        r"""
+        Parse the CSE helper expressions of the numeric solver into ASTs. These are evaluated at the start of each call of the dynamics function, before the update expressions (right-hand sides of the ODEs) that reference them.
+
+        ODE-toolbox only emits the ``"cse"`` key when CSE found profitable replacements, so this can be an empty dictionary.
+        """
+        cse_update_expressions = {}
+        for cse_sym, cse_expr in numeric_solver.get("cse", {}).get("update_expressions", {}).items():
+            cse_expr_ast = ModelParser.parse_expression(ODEToolboxUtils._rewrite_piecewise_into_ternary(cse_expr))
+            # pretend that update expressions are in "equations" block, which should always be present,
+            # as differential equations must have been defined to get here
+            cse_expr_ast.update_scope(model.get_equations_blocks()[0].get_scope())
+            cse_expr_ast.accept(ASTSymbolTableVisitor())
+            cse_update_expressions[cse_sym] = cse_expr_ast
+
+        return cse_update_expressions
+
+    def _get_analytic_cse_update_expressions(self, model: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> Dict[str, ASTExpression]:
+        r"""
+        Get the ASTs of the CSE helper expressions of the analytic solver (see :py:meth:`_add_analytic_solver_declarations`), or an empty dictionary if there are none.
+        """
+        if metadata[model.name]["analytic_solver"] is None:
+            return {}
+
+        return metadata[model.name]["analytic_solver"].get("cse", {}).get("update_expressions_ast", {})
 
     def analyse_synapse(self, synapse: ASTModel, metadata: Dict[str, Dict[str, Any]]) -> None:
         """
@@ -442,9 +492,7 @@ class NESTCodeGenerator(CodeGenerator):
                         pre_spike_updates.extend(spike_updates[port_name])
 
             if not metadata[synapse.get_name()]["analytic_solver"] is None:
-                propagators = metadata[synapse.name]["analytic_solver"]["propagators"]
-
-                ASTUtils.add_declarations_to_internals(synapse, propagators)
+                self._add_analytic_solver_declarations(synapse, metadata[synapse.name]["analytic_solver"])
 
         self.update_symbol_table(synapse)
 
@@ -695,8 +743,12 @@ class NESTCodeGenerator(CodeGenerator):
                 expr_ast.accept(ASTSymbolTableVisitor())
                 namespace["numeric_update_expressions"][sym] = expr_ast
 
+            namespace["numeric_cse_update_expressions"] = self._get_numeric_cse_update_expressions(synapse, metadata[synapse.get_name()]["numeric_solver"])
+
             ASTUtils.assign_numeric_non_numeric_state_variables(synapse, namespace["numeric_state_variables"],
-                                                                namespace["numeric_update_expressions"] if "numeric_update_expressions" in namespace.keys() else None, namespace["update_expressions"] if "update_expressions" in namespace.keys() else None, metadata)
+                                                                {**namespace["numeric_update_expressions"], **namespace["numeric_cse_update_expressions"]},
+                                                                {**namespace.get("update_expressions", {}), **self._get_analytic_cse_update_expressions(synapse, metadata)},
+                                                                metadata)
 
         if metadata is not None and synapse.name in metadata.keys():
             namespace["spike_updates"] = metadata[synapse.name]["spike_updates"]
@@ -909,6 +961,8 @@ class NESTCodeGenerator(CodeGenerator):
                     marks_delay_vars_visitor = ASTMarkDelayVarsVisitor()
                     expr_ast.accept(marks_delay_vars_visitor)
 
+            namespace["numeric_cse_update_expressions"] = self._get_numeric_cse_update_expressions(neuron, metadata[neuron.get_name()]["numeric_solver"])
+
             # for each ASTVariable: set its origin (if numeric in ode_state[], otherwise in S_)
             numeric_state_variable_names = namespace["numeric_state_variables"]
             if "paired_synapses" in dir(neuron):
@@ -917,8 +971,16 @@ class NESTCodeGenerator(CodeGenerator):
                     for paired_synapse, paired_synapse_original_model in zip(metadata[neuron.name]["paired_synapses"], metadata[neuron.name]["paired_synapse_original_models"]):
                         numeric_state_variable_names.extend(namespace["analytic_state_variables_moved"][paired_synapse_original_model.name])
             namespace["numerical_state_symbols"] = numeric_state_variable_names
-            ASTUtils.assign_numeric_non_numeric_state_variables(neuron, numeric_state_variable_names, namespace["numeric_update_expressions"] if "numeric_update_expressions" in namespace.keys() else None, namespace["update_expressions"] if "update_expressions" in namespace.keys() else None, metadata)
+            ASTUtils.assign_numeric_non_numeric_state_variables(neuron, numeric_state_variable_names,
+                                                                {**namespace["numeric_update_expressions"], **namespace["numeric_cse_update_expressions"]},
+                                                                {**namespace.get("update_expressions", {}), **self._get_analytic_cse_update_expressions(neuron, metadata)},
+                                                                metadata)
         namespace["spike_updates"] = metadata[neuron.name]["spike_updates"]
+
+        neuron_name_without_suffix = removesuffix(neuron.get_name(), FrontendConfiguration.suffix)
+        namespace["precise_spike_timing"] = NESTPreciseSpikeTimingUtils.is_precise_spike_timing_neuron(self.get_option("precise_spike_timing"), neuron.get_name(), neuron_name_without_suffix)
+        if namespace["precise_spike_timing"]:
+            self._add_precise_spike_timing_to_namespace(neuron, namespace, metadata)
 
         namespace["recordable_state_variables"] = []
         for state_block in neuron.get_state_blocks():
@@ -955,6 +1017,36 @@ class NESTCodeGenerator(CodeGenerator):
             namespace["gap_junction_port"] = self.get_option("gap_junctions")["gap_current_port"]
 
         return namespace
+
+    def _add_precise_spike_timing_to_namespace(self, neuron: ASTModel, namespace: Dict[str, Any], metadata: Dict[str, Dict[str, Any]]) -> None:
+        r"""
+        Check that the neuron can be generated with precise spike timing (raising an exception if not), and add the information needed by the templates to the namespace.
+
+        See :py:class:`NESTPreciseSpikeTimingUtils` for details.
+        """
+        errors = NESTPreciseSpikeTimingUtils.get_unsupported_features(neuron,
+                                                                      metadata[neuron.name],
+                                                                      uses_numeric_solver=namespace["uses_numeric_solver"],
+                                                                      propagators_are_state_dependent=namespace.get("propagators_are_state_dependent", False),
+                                                                      gap_junctions_enabled=self.get_option("gap_junctions")["enable"])
+        if errors:
+            for error in errors:
+                code, message = Messages.get_precise_spike_timing_unsupported(neuron.get_name(), error)
+                Logger.log_message(neuron, code, message, neuron.get_source_position(), LoggingLevel.ERROR)
+
+            raise CodeGenerationException("Cannot generate code with precise spike timing for neuron \"" + neuron.get_name() + "\": " + "; ".join(errors))
+
+        # timer variables: mapping from the variable name to its rate of change
+        namespace["precise_timer_variables"] = NESTPreciseSpikeTimingUtils.get_timer_variables(metadata[neuron.name]["analytic_solver"])
+
+        # internals that are recomputed for each ministep
+        namespace["precise_timestep_dependent_internals"] = NESTPreciseSpikeTimingUtils.get_timestep_dependent_internals(neuron)
+
+        # spiking input ports, in the order of their index in the event queue
+        namespace["precise_spike_input_ports"] = [port.name for port in neuron.get_spike_input_ports()]
+
+        code, message = Messages.get_precise_spike_timing_info(neuron.get_name(), list(namespace["precise_timer_variables"].keys()))
+        Logger.log_message(neuron, code, message, neuron.get_source_position(), LoggingLevel.INFO)
 
     def update_symbol_table(self, model) -> None:
         """
