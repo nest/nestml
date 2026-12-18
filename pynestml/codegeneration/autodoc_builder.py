@@ -78,6 +78,7 @@ class AutodocBuilder(Builder):
         self._test("iaf_chxk_2008_neuron_nestml")
         self._test("iaf_cond_exp_sfa_rr_neuron_nestml")
         self._test("mat2_psc_exp_neuron_nestml")
+        self._test("amat_neuron_nestml")
 
         all_nestml_neuron_models = sorted([s[:-7] for s in list(os.walk("models/neurons"))[0][2] if s[-7:] == ".nestml"])
         self.model_doc_rst += self.generate_neuron_models_documentation(all_nestml_neuron_models)
