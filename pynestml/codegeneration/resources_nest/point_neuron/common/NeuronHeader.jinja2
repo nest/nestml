@@ -57,6 +57,11 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 // C++ includes:
 #include <cmath>
 #include <numeric>
+{%- if precise_spike_timing %}
+#include <algorithm>
+#include <limits>
+#include <vector>
+{%- endif %}
 
 #include "config.h"
 {%- if norm_rng %}
@@ -87,6 +92,9 @@ along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 #include "ring_buffer.h"
 #include "vector_ring_buffer.h"
 #include "universal_data_logger.h"
+{%- if precise_spike_timing %}
+#include "slice_ring_buffer.h"
+{%- endif %}
 
 {%- if not (nest_version.startswith("main") or (nest_version_dict and ((nest_version_dict["major"] == 3 and nest_version_dict["minor"] >= 10) or nest_version_dict["major"] > 3)))  %}
 // Includes from sli:
@@ -394,6 +402,16 @@ public:
 {% if has_spike_input %}
   void handle(nest::SpikeEvent &) override;        //! accept spikes
 {%- endif %}
+{%- if precise_spike_timing %}
+
+  /**
+   * This neuron handles spikes at their precise times (off the grid of simulation timesteps).
+  **/
+  bool is_off_grid() const override
+  {
+    return true;
+  }
+{%- endif %}
 {%- if has_spike_input and neuron_supports_axonal_delay_corrections %}
   void handle(nest::WeightCorrectionEvent &) override;        //! accept retrospective corrections of the weight of spikes that were already received (for synapses with predominantly axonal delays)
 {%- endif %}
@@ -563,9 +581,11 @@ public:
   //   Methods corresponding to event handlers
   // -------------------------------------------------------------------------
 
-{%- for blk in neuron.get_on_receive_blocks() %}
+{%- if not precise_spike_timing %}
+{%-     for blk in neuron.get_on_receive_blocks() %}
     void on_receive_block_{{ utils.port_name_printer(blk.get_input_port_variable()) }}(nest::Time const &origin, const long lag, const size_t n_spikes_received);
-{%- endfor %}
+{%-     endfor %}
+{%- endif %}
 
   // -------------------------------------------------------------------------
   //   Initialization functions
@@ -595,6 +615,13 @@ protected:
 
 private:
   void recompute_internal_variables(bool exclude_timestep=false);
+{%- if precise_spike_timing %}
+
+  /**
+   * Recompute the internals that depend on the timestep ``__h`` (the propagators), for the current value of ``V_.__h``.
+  **/
+  void recompute_timestep_dependent_internal_variables();
+{%- endif %}
 
 
 {%- if paired_synapses is defined %}
@@ -850,6 +877,19 @@ private:
 {%-     endfilter %}
 {%- endfor %}
   };
+{%- if precise_spike_timing %}
+
+  /**
+   * An incoming spike, to be handled at its precise time.
+  **/
+  struct PreciseSpikeEvent_
+  {
+    double t;    //!< time of the spike, relative to the start of the timestep (ms)
+    double weight;
+    size_t port;    //!< index of the spiking input port
+  };
+
+{%- endif %}
 
   /**
    * Buffers of the neuron.
@@ -918,6 +958,19 @@ private:
 {%-     endif %}
 {%- endif %}
 {%- endfor %}
+
+{%- if precise_spike_timing %}
+
+    // -----------------------------------------------------------------------
+    //   Precise spike timing: queues of incoming spikes with their precise times
+    // -----------------------------------------------------------------------
+{%-     for port_name in precise_spike_input_ports %}
+    nest::SliceRingBuffer spike_input_{{ port_name }}_events_;
+{%-     endfor %}
+
+    //! the incoming spikes of all ports during the current timestep, in order of time
+    std::vector< PreciseSpikeEvent_ > precise_events_;
+{%- endif %}
 
     // -----------------------------------------------------------------------
     //   Continuous-input buffers

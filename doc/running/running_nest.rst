@@ -74,6 +74,46 @@ Synapses can have ODEs with linear and non-linear dynamics. In the case of linea
 If ODE-toolbox is not successful in finding the propagator solver to a system of ODEs that is, however, solvable, the propagators may be entered "by hand" in the ``update`` block of the model. This block may contain any series of statements to update the state of the system from the current timestep to the next, for example, multiplications of state variables by the propagators.
 
 
+Precise spike timing
+~~~~~~~~~~~~~~~~~~~~
+
+By default, neurons handle spikes on the grid of simulation timesteps: incoming spikes are processed at the end of the timestep in which they arrive, and outgoing spikes are emitted at the end of the timestep in which the threshold condition became true. Alternatively, neurons can be generated that handle spikes at their precise times, like the NEST Simulator models whose names end in ``_ps`` (such as ``iaf_psc_exp_ps``) [Morrison2007]_ [Hanuschkin2010]_. Set the ``precise_spike_timing`` code generator option to ``True`` for all neurons, or to a list of neuron model names:
+
+.. code-block:: python
+
+   generate_nest_target(input_path=["models/neurons/iaf_psc_exp_neuron.nestml", "models/neurons/amat_neuron.nestml"],
+                        codegen_opts={"precise_spike_timing": ["iaf_psc_exp_neuron", "amat_neuron"]})
+
+Within each timestep, the ODEs are then integrated from event to event. The events are: incoming spikes, at their precise times; the end of the timestep; and the times at which "timer" variables reach zero. A timer variable is a variable defined by an ODE with a negative, constant right-hand side, such as ``refr_t' = -1``. Its value decreases linearly in time, so the time at which it reaches zero is known in advance; this is used to end the refractory period at its precise time. The ``update`` block of the model is run once for each of the intervals between events, with the propagators of the analytic solver recomputed for the length of the interval (the NESTML ``timestep()`` function returns this length). At the end of each interval, the conditions of the ``onCondition`` blocks are checked. If a condition became true during the interval, the time at which this happened is located by bisection (to a precision of :math:`10^{-14}` ms), the ``onCondition`` block is run at that time, and spikes emitted there carry the precise time. Incoming spikes are handled by the ``onReceive`` blocks, and the variables of convolutions are updated, at the precise times of the spikes. Continuous-time input ports are constant within each timestep.
+
+The resulting spike times do not depend on the simulation resolution, apart from small numerical errors, and as long as the threshold condition does not become true and then false again within a single interval between events; the latter is a limitation shared with the NEST Simulator models ``iaf_psc_exp_ps`` and ``iaf_psc_alpha_ps``.
+
+The model has to satisfy the following requirements:
+
+- All ODEs have to be solvable by the analytic solver (propagators); models requiring a numeric solver are not supported.
+- The functions ``resolution()`` and ``steps()`` refer to the grid of simulation timesteps, and cannot be used. Instead of counting the number of timesteps for refractoriness, use a timer variable:
+
+  .. code-block:: nestml
+
+     equations:
+         refr_t' = -1    # refractoriness is implemented as an ODE, representing a timer counting back down to zero
+
+     update:
+         if refr_t > 0 ms:
+             integrate_odes(I_syn_exc, I_syn_inh, refr_t)
+         else:
+             integrate_odes(I_syn_exc, I_syn_inh, V_m)
+
+     onCondition(refr_t <= 0 ms and V_m >= V_th):
+         refr_t = refr_T    # start of the refractory period
+         V_m = V_reset
+         emit_spike()
+
+- As the ``update`` block is run several times per timestep (once for each interval between events, and repeatedly for the same interval when locating the time at which an ``onCondition`` becomes true), it should only integrate the ODEs and make decisions based on the state of the neuron. It cannot emit spikes (do this in an ``onCondition`` block) or draw random numbers.
+- Spiking input ports have to be handled by ``onReceive`` blocks or convolutions with kernels; spiking input ports that appear directly in ODEs, and vector (multisynapse) spiking input ports, are not supported.
+- Delay variables, gap junctions and neuron-synapse co-generation are not supported.
+
+
 Setting and retrieving model properties
 ---------------------------------------
 
@@ -555,6 +595,8 @@ In this case, the ``linear_time_invariant_spiking_input_ports`` option can be us
 
 References
 ----------
+
+.. [Morrison2007] Abigail Morrison, Sirko Straube, Hans Ekkehard Plesser and Markus Diesmann. Exact Subthreshold Integration with Continuous Spike Times in Discrete-Time Neural Network Simulations. Neural Computation, 2007, Vol. 19, No. 1, pp. 47-79
 
 .. [Hanuschkin2010] Alexander Hanuschkin and Susanne Kunkel and Moritz Helias and Abigail Morrison and Markus Diesmann. A General and Efficient Method for Incorporating Precise Spike Times in Globally Time-Driven Simulations. Frontiers in Neuroinformatics, 2010, Vol. 4
 

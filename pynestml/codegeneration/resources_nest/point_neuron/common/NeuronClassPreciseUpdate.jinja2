@@ -1,0 +1,326 @@
+{#-
+  update() function for a neuron with precise (off-grid) spike timing.
+
+  Within each timestep, the ODEs are integrated from event to event ("ministeps"). The events are: incoming spikes (at their precise times), the expiry of timer variables (variables defined by an ODE with a negative constant right-hand side, such as ``refr_t' = -1``, reaching zero), and the end of the timestep. The ``update`` block is run once for each ministep, with the propagators recomputed for the length of the ministep. If the condition of an ``onCondition`` block becomes true during a ministep, the time at which this happened is located by bisection, and the handlers of the ``onCondition`` blocks are run at that time. Spikes are emitted with their precise time.
+
+  See ``NESTPreciseSpikeTimingUtils`` for the model analysis on which this is based.
+-#}
+{%- set on_condition_blocks = neuron.get_on_condition_blocks() %}
+{%- set n_on_conditions = on_condition_blocks | length %}
+void {{ neuronName }}::update(nest::Time const & origin, const long from, const long to)
+{
+  const double __resolution = nest::Time::get_resolution().get_ms();
+
+  // the length of the current integration interval; do not remove, this is necessary for the timestep() function
+  double __timestep = __resolution;
+
+  // the current time, relative to the start of the current step (ms)
+  double __t_in_step = 0.;
+
+  // the absolute time at the start of the current step (ms)
+  double __t_step_start = 0.;
+
+  auto get_t = [&__t_step_start, &__t_in_step]() { return __t_step_start + __t_in_step; };
+
+  // precision with which the time at which an onCondition becomes true is located (ms)
+  const double __root_finding_tolerance = 1E-14;
+
+  // timer variables that are this close to zero are considered to have expired
+  const double __timer_tolerance = 1E-12;
+
+  long lag = from;
+
+  // at the start of each slice, prepare the queues of incoming spikes for delivery
+  if ( from == 0 )
+  {
+{%- for port_name in precise_spike_input_ports %}
+    B_.spike_input_{{ port_name }}_events_.prepare_delivery();
+{%- endfor %}
+  }
+
+  /**
+   * Integrate all ODEs over an interval of length ``__dt``: the convolutions, and the update block of the model
+  **/
+  auto __propagate = [&]( const double __dt )
+  {
+    __timestep = __dt;
+    if ( V_.__h != __dt )
+    {
+      V_.__h = __dt;
+      recompute_timestep_dependent_internal_variables();
+    }
+{%- if uses_analytic_solver %}
+
+    // convolutions (step 1: compute new values)
+{%-     for variable_name in analytic_state_variables %}
+{%-         if "__X__" in variable_name %}
+{%-             set update_expr = update_expressions[variable_name] %}
+{%-             set var_ast = utils.get_variable_by_name(astnode, variable_name) %}
+{%-             set var_symbol = var_ast.get_scope().resolve_to_symbol(variable_name, SymbolKind.VARIABLE) %}
+    const {{ type_symbol_printer.print(var_symbol.type_symbol) }} {{ variable_name }}__tmp_ = {{ printer.print(update_expr) }};
+{%-         endif %}
+{%-     endfor %}
+{%- endif %}
+
+    // update block
+{%- if neuron.get_update_blocks() %}
+{%-     filter indent(4) %}
+{%-         for block in neuron.get_update_blocks() %}
+{%-             set ast = block.get_stmts_body() %}
+{%-             include "directives_cpp/StmtsBody.jinja2" %}
+{%-         endfor %}
+{%-     endfilter %}
+{%- endif %}
+{%- if uses_analytic_solver %}
+
+    // convolutions (step 2: assign new values)
+{%-     for variable_name in analytic_state_variables %}
+{%-         if "__X__" in variable_name %}
+{%-             set var_ast = utils.get_variable_by_name(astnode, variable_name) %}
+    {{ printer.print(var_ast) }} = {{ variable_name }}__tmp_;
+{%-         endif %}
+{%-     endfor %}
+{%- endif %}
+  };
+
+  /**
+   * The conditions and handlers of the onCondition blocks
+  **/
+{%- for block in on_condition_blocks %}
+
+  auto __on_condition_{{ loop.index0 }}_is_true = [&]() -> bool
+  {
+    return {{ printer.print(block.get_cond_expr()) }};
+  };
+
+  auto __on_condition_{{ loop.index0 }}_handler = [&]()
+  {
+{%-     set ast = block.get_stmts_body() %}
+{%-     filter indent(4) %}
+{%-         include "directives_cpp/StmtsBody.jinja2" %}
+{%-     endfilter %}
+  };
+{%- endfor %}
+
+  // run the handlers of the onCondition blocks whose condition is true, in the order in which they appear in the model
+  auto __handle_on_conditions = [&]()
+  {
+{%- for block in on_condition_blocks %}
+    if ( __on_condition_{{ loop.index0 }}_is_true() )
+    {
+      __on_condition_{{ loop.index0 }}_handler();
+    }
+{%- endfor %}
+  };
+
+  /**
+   * Integrate from the current time ``__t_in_step`` to ``__t_target``.
+   *
+   * If the condition of an onCondition block becomes true on the way, stop at the time at which this happens (located by bisection) and return true. Otherwise, return false.
+  **/
+  bool __was_true[ {{ [n_on_conditions, 1] | max }} ] = {};
+  auto __any_became_true = [&]() -> bool
+  {
+    return false
+{%- for block in on_condition_blocks %}
+      or ( not __was_true[ {{ loop.index0 }} ] and __on_condition_{{ loop.index0 }}_is_true() )
+{%- endfor %};
+  };
+
+  auto __integrate_until = [&]( const double __t_target ) -> bool
+  {
+    const double __dt = __t_target - __t_in_step;
+    const State_ __S_start = S_;
+{%- for block in on_condition_blocks %}
+    __was_true[ {{ loop.index0 }} ] = __on_condition_{{ loop.index0 }}_is_true();
+{%- endfor %}
+
+    __propagate( __dt );
+    if ( not __any_became_true() )
+    {
+      __t_in_step = __t_target;
+      return false;
+    }
+
+    // a condition became true during the interval: locate the time at which this happened by bisection
+    double __lower = 0.;
+    double __upper = __dt;
+    while ( __upper - __lower > __root_finding_tolerance )
+    {
+      const double __mid = 0.5 * ( __lower + __upper );
+      if ( __mid <= __lower or __mid >= __upper )
+      {
+        break;    // no further refinement possible in floating point
+      }
+
+      S_ = __S_start;
+      __propagate( __mid );
+      if ( __any_became_true() )
+      {
+        __upper = __mid;
+      }
+      else
+      {
+        __lower = __mid;
+      }
+    }
+
+    // integrate up to the (earliest time at which the) condition is true
+    S_ = __S_start;
+    __propagate( __upper );
+    __t_in_step += __upper;
+
+    return true;
+  };
+
+  for ( ; lag < to; ++lag )
+  {
+    const long __T = origin.get_steps() + lag;
+    __t_step_start = nest::Time( nest::Time::step( __T ) ).get_ms();
+    __t_in_step = 0.;
+
+    /**
+     * Collect the incoming spikes for this step from the queues of all ports, ordered by time
+    **/
+    B_.precise_events_.clear();
+{%- if precise_spike_input_ports | length > 0 %}
+    {
+      double __offset;
+      double __weight;
+      bool __end_of_refract;
+{%-     for port_name in precise_spike_input_ports %}
+      while ( B_.spike_input_{{ port_name }}_events_.get_next_spike( __T, false, __offset, __weight, __end_of_refract ) )
+      {
+        // the offset is measured backwards from the end of the step
+        B_.precise_events_.push_back( { __resolution - __offset, __weight, {{ loop.index0 }} } );
+      }
+{%-     endfor %}
+    }
+    std::stable_sort( B_.precise_events_.begin(), B_.precise_events_.end(), []( const PreciseSpikeEvent_& a, const PreciseSpikeEvent_& b ) { return a.t < b.t; } );
+{%- endif %}
+
+    /**
+     * Integrate from event to event
+    **/
+    size_t __event_idx = 0;
+    bool __conditions_handled_at_current_time = false;
+    while ( true )
+    {
+      // the next point in time at which the integration has to stop: the next incoming spike, the expiry of a timer, or the end of the step
+      double __t_next = __resolution;
+      if ( __event_idx < B_.precise_events_.size() and B_.precise_events_[ __event_idx ].t < __t_next )
+      {
+        __t_next = B_.precise_events_[ __event_idx ].t;
+      }
+
+      bool __is_timer_expiry = false;
+{%- for variable_name, rate in precise_timer_variables.items() %}
+{%-     set var_ast = utils.get_state_variable_by_name(astnode, variable_name) %}
+      if ( {{ printer.print(var_ast) }} > __timer_tolerance )
+      {
+        // ``{{ variable_name }}`` changes at a constant rate of {{ rate }} per ms
+        const double __t_expiry = __t_in_step + {{ printer.print(var_ast) }} / {{ -rate }};
+        if ( __t_expiry <= __t_next )
+        {
+          __t_next = __t_expiry;
+          __is_timer_expiry = true;
+        }
+      }
+{%- endfor %}
+
+      if ( __t_next > __t_in_step )
+      {
+        __conditions_handled_at_current_time = false;
+        if ( __integrate_until( __t_next ) )
+        {
+          // stopped early, because the condition of an onCondition block became true
+          __handle_on_conditions();
+          __conditions_handled_at_current_time = true;
+          continue;
+        }
+      }
+
+      if ( __is_timer_expiry )
+      {
+        // remove round-off errors from the timer variable(s) that expired
+{%- for variable_name in precise_timer_variables.keys() %}
+{%-     set var_ast = utils.get_state_variable_by_name(astnode, variable_name) %}
+        if ( std::abs( {{ printer.print(var_ast) }} ) <= __timer_tolerance )
+        {
+          {{ printer.print(var_ast) }} = 0.;
+        }
+{%- endfor %}
+        __handle_on_conditions();
+        __conditions_handled_at_current_time = true;
+        continue;
+      }
+
+      if ( __event_idx < B_.precise_events_.size() and B_.precise_events_[ __event_idx ].t <= __t_in_step )
+      {
+        // handle the incoming spike
+        const PreciseSpikeEvent_& __event = B_.precise_events_[ __event_idx ];
+        ++__event_idx;
+{{ printer._expression_printer._simple_expression_printer._variable_printer.set_buffers_to_zero(False) }}
+{{ printer._expression_printer._simple_expression_printer._variable_printer.set_cpp_variable_suffix(" ") }}
+        switch ( __event.port )
+        {
+{%- for port_name in precise_spike_input_ports %}
+          case {{ loop.index0 }}:
+          {
+            const double __spike_input_{{ port_name }} = __event.weight;
+{%-     for blk in neuron.get_on_receive_blocks() %}
+{%-         if utils.port_name_printer(blk.get_input_port_variable()) == port_name %}
+
+            // onReceive block
+{%-             set ast = blk.get_stmts_body() %}
+{%-             filter indent(12, True) %}
+{%-                 include "directives_cpp/StmtsBody.jinja2" %}
+{%-             endfilter %}
+{%-         endif %}
+{%-     endfor %}
+{%-     if port_name in spike_updates.keys() and spike_updates[port_name] | length > 0 %}
+
+            // convolutions
+{%-         for ast in spike_updates[port_name] %}
+{%-             filter indent(12, True) %}
+{%-                 include "directives_cpp/Assignment.jinja2" %}
+{%-             endfilter %}
+{%-         endfor %}
+{%-     endif %}
+            (void) __spike_input_{{ port_name }};
+            break;
+          }
+{%- endfor %}
+          default:
+            assert( false );
+        }
+{{ printer._expression_printer._simple_expression_printer._variable_printer.set_cpp_variable_suffix("") }}
+{{ printer._expression_printer._simple_expression_printer._variable_printer.set_buffers_to_zero(True) }}
+        __handle_on_conditions();
+        __conditions_handled_at_current_time = true;
+        continue;
+      }
+
+      // reached the end of the step
+      if ( not __conditions_handled_at_current_time )
+      {
+        __handle_on_conditions();
+      }
+      break;
+    }
+
+{%- if has_continuous_input %}
+
+    /**
+     * handle continuous input ports
+    **/
+    for (long i = 0; i < NUM_CONTINUOUS_INPUT_PORTS; ++i)
+    {
+      get_continuous_inputs_grid_sum_()[i] = get_continuous_inputs_()[i].get_value(lag);
+    }
+{%- endif %}
+
+    // voltage logging
+    B_.logger_.record_data(origin.get_steps() + lag);
+  }
+}
