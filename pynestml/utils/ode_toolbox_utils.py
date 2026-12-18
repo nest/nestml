@@ -19,7 +19,10 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
+from typing import Any, Dict, Mapping, Optional, Tuple
+
 import inspect
+import odetoolbox
 import sympy
 from sympy.printing.str import StrPrinter
 
@@ -28,6 +31,27 @@ class ODEToolboxUtils:
     r"""
     A collection of helpful methods for interfacing with ODE-toolbox.
     """
+
+    @classmethod
+    def split_options(cls, options: Optional[Mapping[str, Any]]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        r"""Split a dictionary of ODE-toolbox options into model options and API options.
+
+        Model options (such as ``sim_time``) are passed in the ``"options"`` dictionary of the ODE-toolbox input. API options (such as ``simplify_expression``, ``output_timestep_symbol`` or ``propagators_prefix``) are passed as keyword parameters to :py:func:`odetoolbox.analysis`; ODE-toolbox raises an exception if they are passed in the input dictionary.
+
+        :param options: The options to split.
+        :return: A tuple ``(model_options, api_options)``.
+        """
+        api_option_names = inspect.signature(odetoolbox.analysis).parameters.keys()
+        model_options = {}
+        api_options = {}
+        if options:
+            for key, value in options.items():
+                if key in api_option_names and key != "indict":
+                    api_options[key] = value
+                else:
+                    model_options[key] = value
+
+        return model_options, api_options
 
     @classmethod
     def _rewrite_piecewise_into_ternary(cls, s: str) -> str:

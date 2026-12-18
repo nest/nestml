@@ -117,6 +117,7 @@ class ReceptorProcessing(MechanismProcessing):
             odetoolbox_indict,
             disable_stiffness_check=True,
             disable_singularity_mitigation=True,
+            disable_cse=True,    # CSE is not supported by the NEST compartmental code generator
             log_level=FrontendConfiguration.logging_level)    # multiple conditional solvers returned from ODE-toolbox not yet supported by NESTML
 
         analytic_solver = None
@@ -137,5 +138,4 @@ class ReceptorProcessing(MechanismProcessing):
         kernel_buffers = {tuple(kernel_buffer)}
         odetoolbox_indict = ASTUtils.transform_ode_and_kernels_to_json(neuron, [parameters_block], kernel_buffers, printer=cls._ode_toolbox_printer, include_ODEs=False)
         odetoolbox_indict["options"] = {}
-        odetoolbox_indict["options"]["output_timestep_symbol"] = "__h"
         return odetoolbox_indict

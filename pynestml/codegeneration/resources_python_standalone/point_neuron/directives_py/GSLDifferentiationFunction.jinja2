@@ -26,6 +26,12 @@ def dynamics{% if ast.get_args() | length > 0 %}_{{ utils.integrate_odes_args_st
 {%-     set tmp = var_names.extend(numeric_state_variables_moved) %}
 {%- endif %}
 
+{%- if numeric_cse_update_expressions is defined %}
+{%-     for cse_sym, cse_expr in numeric_cse_update_expressions.items() %}
+  {{ cse_sym }}: float = {{ gsl_printer.print(cse_expr) }}
+{%-     endfor %}
+{%- endif %}
+
 {%- for variable_name in var_names %}
 {%-     set update_expr = numeric_update_expressions[variable_name] %}
 {%-     set variable_symbol = astnode.get_scope().resolve_to_symbol(variable_name, SymbolKind.VARIABLE) %}
