@@ -728,7 +728,7 @@ void {{ neuronName }}::update(nest::Time const & origin, const long from, const 
   for ( long lag = from ; lag < to ; ++lag )
   {
 {% if propagators_are_state_dependent %}
-    // the propagators are state dependent; update them!
+    // the propagators depend on state variables or continuous-time input ports; update them!
     V_.__h = nest::Time::get_resolution().get_ms();
     recompute_internal_variables();
 
