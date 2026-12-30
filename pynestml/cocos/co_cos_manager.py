@@ -53,6 +53,7 @@ from pynestml.cocos.co_co_no_nest_name_space_collision import CoCoNoNestNameSpac
 from pynestml.cocos.co_co_no_solitary_physical_units import CoCoNoSolitaryPhysicalUnits
 from pynestml.cocos.co_co_odes_have_consistent_units import CoCoOdesHaveConsistentUnits
 from pynestml.cocos.co_co_ode_functions_have_consistent_units import CoCoOdeFunctionsHaveConsistentUnits
+from pynestml.cocos.co_co_on_receive_block_unique_per_port import CoCoOnReceiveBlockUniquePerPort
 from pynestml.cocos.co_co_on_receive_vectors_should_be_constant_size import CoCoOnReceiveVectorsShouldBeConstantSize
 from pynestml.cocos.co_co_output_port_defined_if_emit_call import CoCoOutputPortDefinedIfEmitCall
 from pynestml.cocos.co_co_parameters_assigned_only_in_parameter_block import CoCoParametersAssignedOnlyInParameterBlock
@@ -473,6 +474,14 @@ class CoCosManager:
         CoCoOnReceiveVectorsShouldBeConstantSize.check_co_co(model)
 
     @classmethod
+    def check_on_receive_block_unique_per_port(cls, model: ASTModel):
+        """
+        Checks that there is at most one onReceive block per input port.
+        :param model: a single model object.
+        """
+        CoCoOnReceiveBlockUniquePerPort.check_co_co(model)
+
+    @classmethod
     def check_co_co_random_functions_legally_used(cls, model: ASTModel):
         """
         Checks if the random number functions are legally used.
@@ -554,6 +563,7 @@ class CoCosManager:
         cls.check_co_co_priorities_correctly_specified(model)
         cls.check_resolution_func_legally_used(model)
         cls.check_input_port_size_type(model)
+        cls.check_on_receive_block_unique_per_port(model)
         cls.check_timestep_func_legally_used(model)
         cls.check_input_ports_appear_only_in_equation_rhs_and_event_handlers(model)
         cls.check_co_co_random_functions_legally_used(model)
