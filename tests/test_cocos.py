@@ -459,3 +459,11 @@ class TestCoCos:
             os.path.join(os.path.realpath(os.path.join(os.path.dirname(__file__), "invalid")),
                          "CoCoSpikeInputPortsAppearOnlyInEquationRHSAndEventHandlers.nestml"))
         assert len(Logger.get_messages(model, LoggingLevel.ERROR)) > 0
+
+    def test_invalid_on_receive_block_unique_per_port(self):
+        model = parse_and_validate_model(os.path.join(os.path.realpath(os.path.join(os.path.dirname(__file__), "invalid")), "CoCoOnReceiveBlockUniquePerPort.nestml"))
+        assert len(Logger.get_messages(model, LoggingLevel.ERROR)) == 1
+
+    def test_valid_on_receive_block_unique_per_port(self):
+        model = parse_and_validate_model(os.path.join(os.path.realpath(os.path.join(os.path.dirname(__file__), "valid")), "CoCoOnReceiveBlockUniquePerPort.nestml"))
+        assert len(Logger.get_messages(model, LoggingLevel.ERROR)) == 0

@@ -165,6 +165,7 @@ class MessageCode(Enum):
     VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK = 138
     HOMOGENEOUS_PARAMETER_NOT_FOUND = 139
     NEST_T_SPIKE_VARIABLE = 140
+    ON_RECEIVE_BLOCK_NOT_UNIQUE = 141
 
 
 class Messages:
@@ -1298,3 +1299,8 @@ class Messages:
         message = "Definition of variable \"" + variable_name + "\" in ``internals`` block is not allowed to refer to variables defined in the ``state`` block."
 
         return MessageCode.VARIABLE_DEFINITION_IN_INTERNALS_BLOCK_NOT_ALLOWED_TO_REFER_TO_STATE_BLOCK, message
+
+    @classmethod
+    def get_on_receive_block_not_unique(cls, port_name: str) -> Tuple[MessageCode, str]:
+        message = "More than one onReceive block defined for input port \"" + port_name + "\""
+        return MessageCode.ON_RECEIVE_BLOCK_NOT_UNIQUE, message
